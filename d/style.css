@@ -1,0 +1,21 @@
+:root{--ink:#10295c;--paper:#fafcfd;--tint:#dceaf4;--heading:600 clamp(38px,4.2vw,84px)/1.08 "Helvetica Neue",Arial,sans-serif}
+header{height:clamp(80px,7vw,150px);font-weight:500}
+.mark{margin-right:auto}
+header img{width:clamp(74px,6.3vw,130px)}
+.book{position:relative}
+.book:after{content:'';position:absolute;left:-3%;width:106%;height:6px;top:100%;border-top:3px solid #d73f50;border-radius:55%;transform:rotate(-2deg)}
+.intro{right:4%;bottom:8%}
+h1{font-size:2vw;letter-spacing:-.028em}
+.intro p{font-size:1.6vw}
+.strip{font-weight:500}
+.address:before{content:'';display:inline-block;width:.65em;height:.65em;border:2px solid;border-radius:50% 50% 0 50%;transform:rotate(45deg);margin-right:12px}
+.pic{border-radius:50% 50% 0 0}
+@media(max-width:800px){
+header{height:76px}
+header img{width:63px}
+.scene{background:var(--tint)}
+.scene img{aspect-ratio:1.5;object-fit:cover}
+.intro{position:static;padding:25px 4%;text-align:center}
+h1{font-size:clamp(20px,5.3vw,34px)}
+.intro p{font-size:16px;margin-top:6px}
+}

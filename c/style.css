@@ -1,0 +1,28 @@
+:root{--paper:#fffdf8;--ink:#29251f;--tint:#eceee4;--heading:italic clamp(42px,5vw,92px)/1 Georgia,serif}
+@media(min-width:801px){
+.mark{position:absolute;left:50%;transform:translateX(-50%)}
+nav a:nth-child(3){margin-left:auto}
+}
+.book{border:1px solid;border-radius:40px;padding:.52em 1.3em}
+.book:hover{background:var(--tint)}
+.scene{color:white;background:#433926}
+.scene img{aspect-ratio:2.06;object-fit:cover}
+.scene:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#21160896,transparent 58%),linear-gradient(0deg,#170d034d,transparent 20%)}
+.intro{left:5%;top:50%;transform:translateY(-50%);z-index:1}
+.intro p{font-size:clamp(13px,1.1vw,22px);letter-spacing:.045em}
+h1{font:italic 7.3vw/.94 "Times New Roman",serif;letter-spacing:-.061em;margin:1.6vw 0 3vw}
+.actions a:after,.address:after,.book:after{content:' ↗'}
+.carousel{position:absolute;bottom:3%;right:3%;display:flex;align-items:center;z-index:1;gap:6px}
+.carousel button{font-size:28px;color:white;width:44px;height:44px}
+.counter{margin-right:2vw}
+.sign{display:flex;align-items:center;gap:14px;font:italic 1.3em "Snell Roundhand","Brush Script MT",Georgia,serif}
+.sign svg{width:9vw;fill:none;stroke:currentColor;stroke-width:1.5}
+@media(max-width:800px){
+.scene img{height:clamp(460px,65svh,690px);object-position:70% center;aspect-ratio:auto}
+.scene:after{background:linear-gradient(0deg,#150e07ce,transparent 73%)}
+.intro{top:auto;bottom:66px;transform:none}
+h1{font-size:clamp(54px,13.8vw,85px);margin:14px 0}
+.carousel{bottom:2%}
+.book{padding:8px 13px}
+.sign svg{width:74px}
+}

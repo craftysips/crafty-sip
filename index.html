@@ -1,19 +1,51 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crafty Sip · A / B</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crafty Sip · Design previews</title>
 <style>
-*{box-sizing:border-box}body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#292425;font:14px Arial;color:white}
-nav{padding:9px 3%;display:flex;align-items:center;justify-content:center;gap:10px}a{color:white;text-decoration:none;padding:10px 20px;border-radius:30px;border:1px solid #817876}
-a[aria-current=true]{color:#261f1b;background:#fff2de}a+a[aria-current=true]{background:#fcd9f3}
-span{position:absolute;left:3%;font:20px Georgia}small{position:absolute;right:3%;color:#eee}
-iframe{border:0;width:100%;flex:1;background:white}
-@media(max-width:720px){span{display:none}small{position:static;font-size:11px}a{padding:10px 13px}nav{gap:6px}}
-</style></head><body>
-<nav aria-label="Choose a design"><span>Crafty Sip</span><a href="#A">A · Cream</a><a href="#B">B · Pink</a><small>Preview only</small></nav>
-<iframe title="A · Cream" src="a/index.html"></iframe><iframe hidden title="B · Pink" src="b/index.html"></iframe>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#292425;color:white;font:14px Arial,sans-serif}
+nav{display:flex;align-items:center;justify-content:center;padding:8px;gap:8px}
+span,small{position:absolute}span{left:3%;font:21px Georgia}small{right:3%;color:#eee}
+a{color:white;text-decoration:none;border:1px solid #8d8783;padding:9px 18px;border-radius:30px}
+a[aria-current=true]{background:var(--paper);color:#201b1a}
+a:focus-visible{outline:2px solid white;outline-offset:3px}
+iframe{width:100%;min-height:0;flex:1;border:0;background:white}
+@media(max-width:840px){span,small{display:none}}
+@media(max-width:510px){nav{gap:4px;padding:6px 4px}a{font-size:clamp(11px,3.2vw,14px);padding:11px 0;text-align:center;flex:1}}
+</style></head>
+<body>
+<nav aria-label="Choose a design">
+<span>Crafty Sip</span>
+<a href="#A" style="--paper:#fff2de">A · Cream</a>
+<a href="#B" style="--paper:#fcd9f3">B · Pink</a>
+<a href="#C" style="--paper:#dce5ce">C · Seoul</a>
+<a href="#D" style="--paper:#dceaf4">D · Beads</a>
+<small>Preview only</small>
+</nav>
 <script>
-function show(){
-const active=location.hash==='#B'?1:0;
-document.querySelectorAll('iframe').forEach((el,i)=>el.hidden=i!==active);
-document.querySelectorAll('a').forEach((el,i)=>el.setAttribute('aria-current',String(i===active)));
+const links = [...document.querySelectorAll('nav a')];
+const table = new URLSearchParams(location.search).get('table');
+function show() {
+  const current = links.find(a => a.hash === location.hash.toUpperCase()) || links[0];
+  for (const link of links) {
+    const active = link === current;
+    const key = link.hash.slice(1).toLowerCase();
+    let frame = document.getElementById(key);
+    if (!frame && active) {
+      frame = document.createElement('iframe');
+      frame.id = key;
+      frame.title = link.textContent;
+      frame.src = key + '/index.html' + (/^([1-9]|10|11)$/.test(table) ? '?table=' + table : '');
+      document.body.append(frame);
+    }
+    if (frame) frame.hidden = !active;
+    link.setAttribute('aria-current',String(active));
+  }
 }
-window.onhashchange=show;show();
-</script></body></html>
+window.addEventListener('hashchange',show);
+show();
+</script>
+</body></html>

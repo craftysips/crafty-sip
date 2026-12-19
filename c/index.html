@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crafty Sip — DIY Studio & Café in Mason, Ohio</title>
+<link rel="icon" href="../shared/wordmark.png"><link rel="stylesheet" href="../shared/base.css"><link rel="stylesheet" href="style.css"><script defer src="../shared/studio.js"></script></head>
+<body>
+<header>
+<a class="mark" href="#home"><img src="../shared/wordmark.png" alt="Crafty Sip home"></a>
+<nav id="links"><a href="#crafts">Walk-in crafts</a><a href="#menu">Menu &amp; order</a><a href="#shop">Shop</a><a href="#visit">Visit us</a></nav>
+<a class="book" href="#tufting">Book tufting</a>
+<button id="toggle" aria-label="Navigation" aria-controls="links" aria-expanded="false">☰</button>
+</header>
+<main id="home">
+<div class="scene">
+<img src="studio.webp" alt="Making a bracelet over matcha and strawberry cake" fetchpriority="high">
+<div class="intro"><p>Craft studio &amp; café　 /　 Mason, OH</p>
+<h1>Sip. Craft.<br>Stay a while.</h1>
+<div class="actions"><a href="#crafts">Explore crafts</a><a href="#menu">View menu</a></div></div>
+<div class="carousel"><span class="counter" aria-live="polite">1 / 3</span><button class="prev" aria-label="Previous photo">←</button><button class="next" aria-label="Next photo">→</button></div>
+</div>
+<div class="strip"><a class="address" href="https://www.google.com/maps/search/?api=1&query=1075+Reading+Road+Mason+OH+45040">1075 Reading Road, Mason, OH 45040</a><span class="sign"><svg viewBox="0 0 140 48" aria-hidden="true"><path d="M1 38Q43 44 70 21C33 -20 36 40 70 21C104 0 86 -6 70 21Q103 42 139 36M70 21l-9 24M70 21l5 23"/></svg>Spark Your Day!</span></div>
+<script defer src="hero.js"></script>
+<section id="crafts"><small>✿ &nbsp; No reservation needed</small><h2>Walk-In Crafts</h2>
+<div class="grid" id="projects"></div>
+<p>Pick a project when you arrive. Scan the QR code at your table for drinks and desserts while you make it. We’ll help with finishing touches before you head home.</p></section>
+</main>
+<section id="menu" hidden><small>The café</small><h2>Menu & Order</h2><label>Table <select id="table"></select></label>
+<div id="items"></div><button class="btn" id="review">Review order · $0.00</button><p>Preview only. Orders won’t reach the café.</p></section>
+<section id="tufting" hidden><small>Rug workshop</small><h2>Book Tufting</h2>
+<form><fieldset><legend>Choose a size per guest</legend><div id="sizes"></div></fieldset>
+<div class="fields"><label>Date<input type="date" required id="date"></label><label>Guests<select id="guests"><option>1</option><option>2</option><option>3</option><option>4</option></select></label></div>
+<fieldset><legend>Start time · Mason, OH</legend><div id="times"></div></fieldset>
+<button class="btn" id="booking"></button><p>Sample times and prices. This preview won’t reserve a spot or take payment.</p></form></section>
+<section id="shop" hidden><small>In the studio</small><h2>The Gift Shop</h2><p>Browse the collection. Ask at the counter about colors and availability.</p><div id="retail"></div></section>
+<footer id="visit"><h2>Visit us</h2><a href="https://www.google.com/maps/search/?api=1&query=1075+Reading+Road+Mason+OH+45040">1075 Reading Road ↗<br>Mason, OH 45040</a><div><a href="tel:+15136148888">513-614-8888</a><br><a href="mailto:craftysips2027@gmail.com">craftysips2027@gmail.com</a></div><a href="#home">Crafty Sip ↑</a></footer>
+<dialog><h2></h2><div></div><p>Demo only. Nothing was submitted or charged.</p><button class="btn" onclick="this.parentNode.close()">Back to edit</button></dialog>
+</body></html>
