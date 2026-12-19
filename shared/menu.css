@@ -59,7 +59,8 @@ footer{padding:52px 0 12px;text-align:center}
  .brand-header .brand{font-size:34px}
 }
 
-.sage nav{gap:4px}
+.sage nav{gap:4px;border-bottom:0;scrollbar-width:none}
+.sage nav::-webkit-scrollbar{display:none}
 .sage nav a{flex:none;color:#57635a;padding:14px 12px;border:0}
 .sage nav a:is(:hover,:focus-visible,[aria-current="location"]){
  color:#fff;background:#496849
