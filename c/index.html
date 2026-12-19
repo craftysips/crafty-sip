@@ -11,19 +11,19 @@
 <button id="toggle" aria-label="Navigation" aria-controls="links" aria-expanded="false">☰</button>
 </header>
 <main id="home">
-<div class="scene">
-<img src="studio.webp" alt="Making a bracelet over matcha and strawberry cake" fetchpriority="high">
-<div class="intro"><p>Craft studio &amp; café　 /　 Mason, OH</p>
-<h1>Sip. Craft.<br>Stay a while.</h1>
-<div class="actions"><a href="#crafts">Explore crafts</a><a href="#menu">View menu</a></div></div>
-<div class="carousel"><span class="counter" aria-live="polite">1 / 3</span><button class="prev" aria-label="Previous photo">←</button><button class="next" aria-label="Next photo">→</button></div>
+<div class="journal">
+<div class="story" role="img" aria-label="Stringing a bracelet with strawberry cake and iced matcha"></div>
+<div class="copy"><h1>Make something<br>over matcha.<svg viewBox="0 0 160 40" aria-hidden="true"><path d="M2 35Q86 28 82 8C80 -5 43 22 68 24Q92 28 148 7" stroke="#487c43" fill="none" stroke-width="2"/><circle cx="149" cy="9" r="8" fill="#94c5e4"/><circle cx="146" cy="6" r="3" fill="white"/></svg></h1>
+<p>Drop in for a bracelet, or book a tufting session.</p>
+<a href="#crafts">Explore walk-in crafts</a></div>
+<div class="prints"><a href="#crafts" aria-label="See bracelet projects"></a><a href="#menu" aria-label="View café menu"></a></div>
+<p class="caption">Made at Crafty Sip, Mason, Ohio</p>
 </div>
-<div class="strip"><a class="address" href="https://www.google.com/maps/search/?api=1&query=1075+Reading+Road+Mason+OH+45040">1075 Reading Road, Mason, OH 45040</a><span class="sign"><svg viewBox="0 0 140 48" aria-hidden="true"><path d="M1 38Q43 44 70 21C33 -20 36 40 70 21C104 0 86 -6 70 21Q103 42 139 36M70 21l-9 24M70 21l5 23"/></svg>Spark Your Day!</span></div>
-<script defer src="hero.js"></script>
 <section id="crafts"><small>✿ &nbsp; No reservation needed</small><h2>Walk-In Crafts</h2>
 <div class="grid" id="projects"></div>
 <p>Pick a project when you arrive. Scan the QR code at your table for drinks and desserts while you make it. We’ll help with finishing touches before you head home.</p></section>
-</main>
+<div class="carousel"><img src="studio.webp" loading="lazy" alt="Making a bracelet over matcha and strawberry cake"><div><button class="prev" aria-label="Previous photo">←</button><span class="counter" aria-live="polite">1 / 3</span><button class="next" aria-label="Next photo">→</button></div></div>
+<script defer src="hero.js"></script></main>
 <section id="menu" hidden><small>The café</small><h2>Menu & Order</h2><label>Table <select id="table"></select></label>
 <div id="items"></div><button class="btn" id="review">Review order · $0.00</button><p>Preview only. Orders won’t reach the café.</p></section>
 <section id="tufting" hidden><small>Rug workshop</small><h2>Book Tufting</h2>

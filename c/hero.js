@@ -7,7 +7,7 @@ let slide = 0;
 function moveSlide(direction) {
   slide = (slide + slides.length + direction) % slides.length;
   const [src, description] = slides[slide];
-  const photo = document.querySelector('.scene img');
+  const photo = document.querySelector('.carousel img');
   photo.src = src;
   photo.alt = description;
   document.querySelector('.counter').textContent = (slide+1)+' / '+slides.length;

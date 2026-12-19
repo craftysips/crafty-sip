@@ -1,28 +1,36 @@
-:root{--paper:#fffdf8;--ink:#29251f;--tint:#eceee4;--heading:italic clamp(42px,5vw,92px)/1 Georgia,serif}
-@media(min-width:801px){
-.mark{position:absolute;left:50%;transform:translateX(-50%)}
-nav a:nth-child(3){margin-left:auto}
+:root{--ink:#161917;--paper:#f9fbfa;--tint:#e8f0e5;--heading:500 clamp(40px,4vw,76px)/1.1 Arial,sans-serif}
+.mark{margin-right:auto}
+.book,.copy a{border-bottom:2px solid #527946}
+.journal{display:grid;grid-template-columns:53% 47%;grid-template-rows:auto 1fr auto;align-items:start}
+.story,.prints a{background-image:url(gallery.webp);background-repeat:no-repeat}
+.story{grid-row:1/4;height:100%;min-height:53vw;background-size:177% auto;background-position:left 44%}
+.copy{padding:3vw 2vw 2.6vw 3.4vw;font-size:1.55vw}
+.copy h1{font:500 5.22vw/.99 Arial,sans-serif;letter-spacing:-.069em;position:relative}
+.copy svg{position:absolute;bottom:-1.1vw;right:1vw;width:11vw}
+.copy p{margin:2vw 0 1vw}
+.copy a{padding-bottom:.15em;border-color:currentColor}
+.prints{display:flex;gap:1vw;align-items:center;justify-content:center}
+.prints a{width:24vw;aspect-ratio:.9;background-size:234% auto;background-position:right top}
+.prints a+a{width:18vw;aspect-ratio:.89;background-position:100% 98%}
+.caption{font-size:1.04vw;padding:1vw 2vw}
+.carousel{position:relative}
+.carousel img{display:block;width:100%;aspect-ratio:2.6;object-fit:cover}
+.carousel div{position:absolute;bottom:18px;right:20px;background:var(--paper)}
+.carousel button{width:50px;height:46px}
+@media(prefers-reduced-motion:no-preference){
+ .prints a{transition:transform .4s}
+ .prints a:hover{transform:translateY(-6px)}
+ @supports(animation-timeline:view()){.prints a+a{animation:lift linear both;animation-timeline:view();animation-range:entry 0% cover 40%}}
+ @keyframes lift{from{transform:translateY(4vw)}to{transform:none}}
 }
-.book{border:1px solid;border-radius:40px;padding:.52em 1.3em}
-.book:hover{background:var(--tint)}
-.scene{color:white;background:#433926}
-.scene img{aspect-ratio:2.06;object-fit:cover}
-.scene:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#21160896,transparent 58%),linear-gradient(0deg,#170d034d,transparent 20%)}
-.intro{left:5%;top:50%;transform:translateY(-50%);z-index:1}
-.intro p{font-size:clamp(13px,1.1vw,22px);letter-spacing:.045em}
-h1{font:italic 7.3vw/.94 "Times New Roman",serif;letter-spacing:-.061em;margin:1.6vw 0 3vw}
-.actions a:after,.address:after,.book:after{content:' ↗'}
-.carousel{position:absolute;bottom:3%;right:3%;display:flex;align-items:center;z-index:1;gap:6px}
-.carousel button{font-size:28px;color:white;width:44px;height:44px}
-.counter{margin-right:2vw}
-.sign{display:flex;align-items:center;gap:14px;font:italic 1.3em "Snell Roundhand","Brush Script MT",Georgia,serif}
-.sign svg{width:9vw;fill:none;stroke:currentColor;stroke-width:1.5}
 @media(max-width:800px){
-.scene img{height:clamp(460px,65svh,690px);object-position:70% center;aspect-ratio:auto}
-.scene:after{background:linear-gradient(0deg,#150e07ce,transparent 73%)}
-.intro{top:auto;bottom:66px;transform:none}
-h1{font-size:clamp(54px,13.8vw,85px);margin:14px 0}
-.carousel{bottom:2%}
-.book{padding:8px 13px}
-.sign svg{width:74px}
+.journal{display:block}
+.story{height:clamp(265px,43svh,520px);background-position:left 54%}
+.copy{padding:26px 5%;font-size:16px}
+.copy h1{font-size:11vw}
+.copy p{margin:18px 0 12px}
+.copy svg{width:24vw;bottom:-2vw}
+.prints{gap:3vw}.prints a{width:50vw}.prints a+a{width:37vw}
+.caption{font-size:14px;padding:14px 5% 30px}
+.carousel img{aspect-ratio:1.2}
 }
