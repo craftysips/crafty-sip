@@ -59,9 +59,9 @@ footer{padding:52px 0 12px;text-align:center}
  .brand-header .brand{font-size:34px}
 }
 
-/* Sage category links retain their natural width in every state. */
-.sage nav a{color:#57635a;border-bottom:4px solid transparent}
+.sage nav{gap:4px}
+.sage nav a{flex:none;color:#57635a;padding:14px 12px;border:0}
 .sage nav a:is(:hover,:focus-visible,[aria-current="location"]){
- color:#124d32;border-color:#276344;
- background:linear-gradient(#d4e5cf,#d4e5cf) center calc(50% + 7px) / 100% .65em no-repeat
+ color:#fff;background:#496849
 }
+.sage nav a:focus-visible{outline:2px solid white;outline-offset:-4px}
