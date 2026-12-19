@@ -1,0 +1,229 @@
+// Preview orders are local to this browser. No checkout or merchant API.
+(() => {
+  if (!document.documentElement.classList.contains('sage')) return;
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    n.className = cls || '';
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const button = (text, cls, action, label) => {
+    const b = el('button',cls,text);
+    b.type = 'button';
+    b.onclick = action;
+    if (label) b.setAttribute('aria-label',label);
+    return b;
+  };
+  const row = (left,right) => {
+    const r = el('div','row');
+    r.append(left,right);
+    return r;
+  };
+  const money = cents => '$' + (cents / 100).toFixed(2);
+  const amount = n => el('strong','amount',money(n));
+  const products = [...document.querySelectorAll('.item')].map(node => ({
+    node, name:node.querySelector('.name').firstChild.textContent.trim(),
+    prices:[...node.querySelector('.price').textContent.matchAll(/\$(\d+)\.(\d\d)/g)].map(m=>Number(m[1]+m[2]))
+  }));
+  const sizes = ['Regular','Large'];
+  const flavors = ['Plain','Vanilla','Caramel','Hazelnut','Pistachio'];
+  const ice = ['Regular ice','Less ice','No ice'];
+  const sugar = ['100%','75%','50%','25%','0%'];
+  const cost = item => products[item.id].prices[item.size] + (item.flavor ? 60 : 0);
+  const sum = items => items.reduce((total,i)=>total + cost(i)*i.qty,0);
+  const details = i => [
+    ...(products[i.id].prices.length > 1 ? [sizes[i.size],ice[i.ice],sugar[i.sugar]+' sugar'] : []),
+    i.flavor ? flavors[i.flavor] : '',i.note
+  ].filter(Boolean).join(' · ');
+  const key = 'crafty-sip.sage.demo.v1';
+  let state = {cart:[],orders:[]};
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(saved?.cart) && Array.isArray(saved?.orders)) state = saved;
+  } catch {}
+  let cart = state.cart;
+  const table = new URLSearchParams(location.search).get('table');
+  let service = /^(?:[1-9]|10|11)$/.test(table) ? 'Table '+table : 'Pickup';
+  const dialog = el('dialog','order');
+  const info = el('div','order-info');
+  $('.brand-header').after(info);
+  const bar = button('','cart-bar',viewCart);
+  bar.setAttribute('aria-live','polite');
+  document.body.append(dialog,bar);
+  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+  function open(title) {
+    const panel = el('div','panel');
+    const heading = el('h2','',title);
+    heading.id = 'order-title';
+    const top = el('div','top');
+    top.append(heading,button('×','close',()=>dialog.close(),'Close'));
+    panel.append(top);
+    dialog.replaceChildren(panel);
+    dialog.setAttribute('aria-labelledby',heading.id);
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+    top.lastChild.focus({preventScroll:true});
+    return panel;
+  }
+  let temporary = false;
+  function save() {
+    try {localStorage.setItem(key,JSON.stringify(state));temporary=false;}
+    catch {temporary=true;}
+    refresh();
+  }
+  function refresh() {
+    const n = cart.reduce((a,i)=>a+i.qty,0);
+    bar.hidden = !n;
+    bar.replaceChildren(el('span','','View cart ('+n+')'),amount(sum(cart)));
+    info.replaceChildren(el('span','',service+' · Demo only'),button('Cart ('+n+')','order-link',viewCart));
+    if (state.orders.length) info.append(button('My orders','order-link',historyView));
+    if (temporary) info.append('Storage unavailable. This tab only.');
+  }
+  function counter(item,change) {
+    const group = el('div','counter');
+    function update(delta) {
+      item.qty += delta;
+      render();
+      change();
+    }
+    const minus = button('−','',()=>update(-1),'Decrease quantity');
+    const plus = button('+','',()=>update(1),'Increase quantity');
+    const value = el('strong');
+    function render(){
+      value.textContent = item.qty;
+      minus.disabled = item.qty<=1;
+      plus.disabled = item.qty>=99;
+    }
+    render();
+    group.append(minus,value,plus);
+    return group;
+  }
+  function customize(id,index=-1) {
+    const product = products[id];
+    const edit = index !== -1;
+    const item = edit ? {...cart[index]} : {id,size:0,ice:0,sugar:0,flavor:0,qty:1,note:''};
+    const panel = open(product.name);
+    const total = amount(cost(item)*item.qty);
+    const recalc = () => total.textContent = money(cost(item)*item.qty);
+    function choices(label,field,options) {
+      const set = el('fieldset');
+      const list = el('div','choices');
+      set.append(el('legend','',label),list);
+      options.forEach((text,i)=>{
+        const option = el('label');
+        const input = el('input');
+        input.type = 'radio';
+        input.name = field;
+        input.checked = item[field]===i;
+        input.onchange = ()=>{item[field]=i;recalc();};
+        option.append(input,el('span','',text));
+        list.append(option);
+      });
+      panel.append(set);
+    }
+    if (product.prices.length>1) {
+      choices('Size','size',product.prices.map((p,i)=>sizes[i]+' '+money(p)));
+      if (product.name==='Classic Latte') choices('Flavor (+$0.60)','flavor',flavors);
+      choices('Sweetness','sugar',sugar);
+      choices('Ice','ice',ice);
+    }
+    const note = el('textarea');
+    note.rows = 2;
+    note.maxLength = 140;
+    note.value = item.note;
+    note.id = 'item-note';
+    const label = el('label','label','Special requests (optional)');
+    label.htmlFor = note.id;
+    const add = button(edit?'Save changes':'Add to cart','primary',()=>{
+      item.note = note.value.trim();
+      const same = cart.find((other,j)=>j!==index && other.qty+item.qty<=99 &&
+        ['id','size','ice','sugar','flavor','note'].every(k=>other[k]===item[k]));
+      if (same) {
+        same.qty+=item.qty;
+        if (edit) cart.splice(index,1);
+      } else if (edit) cart[index]=item;
+      else cart.push(item);
+      save();
+      if (edit) viewCart(); else dialog.close();
+    });
+    add.append(total);
+    panel.append(label,note,row(el('strong','','Quantity'),counter(item,recalc)),add);
+    if (edit) panel.append(button('Back to cart','order-link',viewCart));
+  }
+  function summary(panel,items) {
+    items.forEach(i=>{
+      const line = el('div','line');
+      line.append(row(el('strong','',i.qty+' × '+i.name),amount(i.total)));
+      if (i.options) line.append(el('p','secondary',i.options));
+      panel.append(line);
+    });
+    panel.append(row(el('strong','','Subtotal'),amount(items.reduce((a,i)=>a+i.total,0))));
+  }
+  function viewCart() {
+    const panel = open('Your cart');
+    if (!cart.length) {
+      panel.append(el('p','','Your cart is empty.'),button('Browse menu','primary solo',()=>dialog.close()));
+      return;
+    }
+    const subtotal = amount(sum(cart));
+    cart.forEach((item,index)=>{
+      const line = el('div','line');
+      const price = amount(cost(item)*item.qty);
+      line.append(row(el('strong','',products[item.id].name),price));
+      if (details(item)) line.append(el('p','secondary',details(item)));
+      const tools = el('div','tools');
+      tools.append(button('Edit','order-link',()=>customize(item.id,index)),
+        button('Remove','order-link',()=>{cart.splice(index,1);save();viewCart();}));
+      const step = counter(item,()=>{
+        price.textContent = money(cost(item)*item.qty);
+        subtotal.textContent = money(sum(cart));
+        save();
+      });
+      line.append(row(step,tools));
+      panel.append(line);
+    });
+    const select = el('select');
+    select.id = 'service';
+    const label = el('label','label','Pickup or table');
+    label.htmlFor = select.id;
+    ['Pickup',...Array.from({length:11},(_,i)=>'Table '+(i+1))].forEach(s=>select.add(new Option(s,s,false,s===service)));
+    select.onchange = ()=>{service=select.value;refresh();};
+    panel.append(label,select,row(el('strong','','Subtotal'),subtotal),
+      button('Review order','primary solo',review),button('Keep browsing','order-link',()=>dialog.close()));
+  }
+  function review() {
+    const panel = open('Review order');
+    const items = cart.map(i=>({name:products[i.id].name,qty:i.qty,options:details(i),total:cost(i)*i.qty}));
+    panel.append(el('strong','',service));
+    summary(panel,items);
+    panel.append(el('p','notice','Demo only. The café won’t receive this order. No payment will be taken.'),
+      button('Place demo order','primary solo',event=>{
+        if (!cart.length) return;
+        event.currentTarget.disabled = true;
+        const order = {id:'CS-'+Date.now().toString(36).slice(-6).toUpperCase(),date:new Date().toLocaleString('en-US'),service,items};
+        state.orders = [order,...state.orders].slice(0,10);
+        cart.length = 0;
+        save();
+        receipt(order);
+      }),button('Back to cart','order-link',viewCart));
+  }
+  function receipt(order) {
+    const panel = open('Demo order');
+    panel.append(el('strong','',order.id+' · '+order.service),el('p','secondary',order.date),
+      el('p','notice',(temporary?'Available in this tab only.':'Saved on this device only.')+' The café has not received this order.'));
+    summary(panel,order.items);
+    panel.append(button('Back to menu','primary solo',()=>dialog.close()),button('My orders','order-link',historyView));
+  }
+  function historyView(){
+    const panel = open('My orders');
+    panel.append(el('p','secondary','Last 10 demo orders on this device.'));
+    state.orders.forEach(order=>{
+      const line = el('div','line');
+      line.append(button(order.id+' · '+order.service,'order-link',()=>receipt(order)),el('p','secondary',order.date));
+      panel.append(line);
+    });
+  }
+  products.forEach(({node,name},id)=>node.append(button('+','add-item',()=>customize(id),'Add '+name)));
+  refresh();
+})();

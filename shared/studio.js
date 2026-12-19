@@ -52,7 +52,7 @@ function route(){
  const key=location.hash.slice(1)||(validTable?'menu':'home');
  if (key === 'menu') {
    const variant = location.pathname.split('/').filter(Boolean).findLast(part => ['b','c','d'].includes(part)) || 'b';
-   location.replace('../menu.html?from=' + variant);
+   location.replace('../menu.html?from=' + variant + (variant === 'b' && validTable ? '&table=' + tableNumber : ''));
    return;
  }
  const page=['shop','tufting'].includes(key)?key:'home';

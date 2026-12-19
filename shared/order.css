@@ -1,0 +1,49 @@
+.sage .item{align-items:center;gap:10px}
+.sage .item .name{flex:1;min-width:0;overflow-wrap:anywhere}
+.sage main{padding-bottom:calc(106px + env(safe-area-inset-bottom))}
+.sage button,.order select,.order textarea{font:inherit;color:inherit}
+.sage button{border:none;cursor:pointer;background:none;min-height:42px;padding:0 10px;font-weight:700}
+.sage button:focus-visible,.order :is(select,textarea):focus-visible{outline:3px solid #226297;outline-offset:2px}
+.sage button:disabled{opacity:.35;cursor:default}
+.sage .add-item,.order .close{background:#e2ebdf;color:#285439;border-radius:50%;width:42px;font:24px/1 Inter,sans-serif;flex:none}
+.sage .add-item:hover,.order .close:hover{background:#c9dcc6}
+.sage .cart-bar,.order .primary{display:flex;justify-content:space-between;gap:14px;align-items:center;background:#28543e;color:white;border-radius:28px;min-height:54px;padding:12px 22px;width:100%;font-weight:700}
+.sage .cart-bar{position:fixed;z-index:4;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(460px,calc(100% - 32px));box-shadow:0 4px 20px #163a2333}
+.sage .cart-bar:hover,.order .primary:hover{background:#183b2a}
+.sage .cart-bar[hidden]{display:none}
+.sage .order-info{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:14px;margin:8px 0;color:#526650}
+.sage .order-link{color:#28543e;text-decoration:underline;text-underline-offset:4px;padding:0}
+html:has(.order[open]){overflow:hidden}
+.order{padding:0;width:min(474px,calc(100% - 28px));max-height:90vh;max-height:90dvh;overscroll-behavior:contain;background:#fffdf8;color:var(--ink);border:none;border-radius:24px}
+.order::backdrop{background:rgba(19,39,28,.42)}
+.order .panel{padding:24px;overflow-wrap:anywhere}
+.order .top,.order .row,.order .counter{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.order .top{margin-bottom:16px}
+.order h2{font:700 26px/1.15 Fraunces,Georgia,serif;letter-spacing:0;color:#294d36}
+.order fieldset{border:0;padding:0;margin:16px 0;min-width:0}
+.order legend,.order .label{display:block;font-weight:700;margin-bottom:7px;padding:0}
+.order .choices{display:flex;flex-wrap:wrap;gap:7px}
+.order .choices label{position:relative;cursor:pointer}
+.order .choices input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+.order .choices span{display:block;border:1px solid #c1cebd;padding:10px 12px;font-size:14px;border-radius:12px}
+.order .choices input:checked+span{background:#dcead8;border-color:#446f47;color:#224731}
+.order .choices input:focus-visible+span{outline:3px solid #226297}
+.order textarea,.order select{width:100%;border:1px solid #bbc9b8;padding:10px;background:white;border-radius:10px;resize:vertical}
+.order .counter{border:1px solid #c8d4c5;border-radius:24px;gap:3px}
+.order .counter button{width:42px;font-size:20px}
+.order .counter strong{min-width:20px;text-align:center}
+.order .line{padding:14px 0;border-top:1px solid #d6dfd3}
+.order .row{margin:10px 0}
+.order .secondary{color:#566555;font-size:14px;margin:5px 0}
+.order .tools{display:flex;gap:12px}
+.order .tools button{font-size:14px}
+.order .notice{background:#edf2e8;border-radius:12px;padding:13px;margin:14px 0;font-size:14px}
+.order .amount{white-space:nowrap;font-variant-numeric:tabular-nums}
+.order .primary{margin-top:16px}
+.order .solo{justify-content:center}
+@media(max-width:520px){
+ .order{width:100%;max-width:none;margin:auto 0 0;border-radius:24px 24px 0 0}
+ .order .panel{padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+ .sage .item{gap:8px}
+ .order .tools{gap:8px}
+}
