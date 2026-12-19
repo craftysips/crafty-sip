@@ -8,7 +8,7 @@
 const from = new URLSearchParams(location.search).get('from');
 if (from === 'c' || from === 'd') document.documentElement.classList.remove('sage');
 </script>
-<link rel="stylesheet" href="shared/menu.css?v=2">
+<link rel="stylesheet" href="shared/menu.css?v=3">
 </head>
 <body>
 <main>
@@ -89,6 +89,12 @@ function highlight() {
   sections.forEach((s, n) => {
     if (!last && s.getBoundingClientRect().top <= bar.offsetHeight+18) i = n;
   });
+  // Multiple anchors can share the same bottom scroll position on tall screens.
+  if (last && document.documentElement.classList.contains('sage')) {
+    const target = tabs.findIndex(a => a.hash === location.hash);
+    if (target >= 0 && sections[target].getBoundingClientRect().top >= bar.offsetHeight - 2)
+      i = target;
+  }
   if (i === active) return;
   active = i;
   tabs.forEach((a, n) => a.setAttribute('aria-current', n === i ? 'location' : 'false'));
@@ -98,6 +104,7 @@ function highlight() {
 }
 addEventListener('scroll',highlight,{passive:true});
 addEventListener('load',highlight);
+addEventListener('hashchange',highlight);
 highlight();
 </script>
 </body>
