@@ -2,11 +2,12 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Crafty Sip — DIY Studio & Café in Mason, Ohio</title>
-<link rel="icon" href="../shared/wordmark.png"><link rel="stylesheet" href="../shared/base.css"><link rel="stylesheet" href="style.css"><script defer src="../shared/studio.js"></script></head>
+<link rel="icon" href="../shared/wordmark.png"><link rel="stylesheet" href="../shared/base.css"><link rel="stylesheet" href="style.css">
+<script defer src="../shared/studio.js"></script></head>
 <body>
 <header>
 <a class="mark" href="#home"><img src="../shared/wordmark.png" alt="Crafty Sip home"></a>
-<nav id="links"><a href="#crafts">Walk-in crafts</a><a href="#menu">Menu &amp; order</a><a href="#shop">Shop</a><a href="#visit">Visit us</a></nav>
+<nav id="links"><a href="#crafts">Walk-in crafts</a><a href="../menu.html?from=c">Menu</a><a href="#shop">Shop</a><a href="#visit">Visit us</a></nav>
 <a class="book" href="#tufting">Book tufting</a>
 <button id="toggle" aria-label="Navigation" aria-controls="links" aria-expanded="false">☰</button>
 </header>
@@ -16,16 +17,14 @@
 <div class="copy"><h1>Make something<br>over matcha.<svg viewBox="0 0 160 40" aria-hidden="true"><path d="M2 35Q86 28 82 8C80 -5 43 22 68 24Q92 28 148 7" stroke="#487c43" fill="none" stroke-width="2"/><circle cx="149" cy="9" r="8" fill="#94c5e4"/><circle cx="146" cy="6" r="3" fill="white"/></svg></h1>
 <p>Drop in for a bracelet, or book a tufting session.</p>
 <a href="#crafts">Explore walk-in crafts</a></div>
-<div class="prints"><a href="#crafts" aria-label="See bracelet projects"></a><a href="#menu" aria-label="View café menu"></a></div>
+<div class="prints"><a href="#crafts" aria-label="See bracelet projects"></a><a href="../menu.html?from=c" aria-label="View café menu"></a></div>
 <p class="caption">Made at Crafty Sip, Mason, Ohio</p>
 </div>
 <section id="crafts"><small>✿ &nbsp; No reservation needed</small><h2>Walk-In Crafts</h2>
 <div class="grid" id="projects"></div>
-<p>Pick a project when you arrive. Scan the QR code at your table for drinks and desserts while you make it. We’ll help with finishing touches before you head home.</p></section>
+<p>Pick a project when you arrive. Scan the QR code at your table to browse drinks and cakes. We’ll help with finishing touches before you head home.</p></section>
 <div class="carousel"><img src="studio.webp" loading="lazy" alt="Making a bracelet over matcha and strawberry cake"><div><button class="prev" aria-label="Previous photo">←</button><span class="counter" aria-live="polite">1 / 3</span><button class="next" aria-label="Next photo">→</button></div></div>
 <script defer src="hero.js"></script></main>
-<section id="menu" hidden><small>The café</small><h2>Menu & Order</h2><label>Table <select id="table"></select></label>
-<div id="items"></div><button class="btn" id="review">Review order · $0.00</button><p>Preview only. Orders won’t reach the café.</p></section>
 <section id="tufting" hidden><small>Rug workshop</small><h2>Book Tufting</h2>
 <form><fieldset><legend>Choose a size per guest</legend><div id="sizes"></div></fieldset>
 <div class="fields"><label>Date<input type="date" required id="date"></label><label>Guests<select id="guests"><option>1</option><option>2</option><option>3</option><option>4</option></select></label></div>
@@ -33,5 +32,5 @@
 <button class="btn" id="booking"></button><p>Sample times and prices. This preview won’t reserve a spot or take payment.</p></form></section>
 <section id="shop" hidden><small>In the studio</small><h2>The Gift Shop</h2><p>Browse the collection. Ask at the counter about colors and availability.</p><div id="retail"></div></section>
 <footer id="visit"><h2>Visit us</h2><a href="https://www.google.com/maps/search/?api=1&query=1075+Reading+Road+Mason+OH+45040">1075 Reading Road ↗<br>Mason, OH 45040</a><div><a href="tel:+15136148888">513-614-8888</a><br><a href="mailto:craftysips2027@gmail.com">craftysips2027@gmail.com</a></div><a href="#home">Crafty Sip ↑</a></footer>
-<dialog><h2></h2><div></div><p>Demo only. Nothing was submitted or charged.</p><button class="btn" onclick="this.parentNode.close()">Back to edit</button></dialog>
+<dialog><h2></h2><div></div><p>Booking preview only. No spot has been reserved or payment taken.</p><button class="btn" onclick="this.parentNode.close()">Back to edit</button></dialog>
 </body></html>

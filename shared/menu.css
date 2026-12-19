@@ -1,0 +1,39 @@
+@font-face{font-family:Inter;src:url(Inter-400Regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:Inter;src:url(Inter-700Bold.woff) format("woff");font-weight:700;font-display:swap}
+*{box-sizing:border-box}
+:root{--ink:#20352b;--sage:#496849;--muted:#626b60;--paper:#fffcf6;--line:#dedfd4}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.48 Inter,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1080px;padding:0 38px 36px;margin:auto}
+header{padding-top:28px}
+a{color:var(--sage);text-decoration:none}
+a:focus-visible{outline:2px solid #2469bb;outline-offset:-2px}
+#back{display:inline-block;font-size:16px;font-weight:700;padding:6px 0}
+#back:hover{text-decoration:underline}
+header div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:24px 0 16px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(38px,5vw,58px);letter-spacing:-.05em;line-height:1.12}
+header p,footer,.cn,.note,.shead p{font-size:14px;color:var(--muted)}
+nav{position:sticky;top:0;z-index:2;display:flex;gap:clamp(18px,3vw,40px);overflow-x:auto;background:var(--paper);border-bottom:1px solid #ccd5c7;scrollbar-width:thin}
+nav a{padding:15px 0 12px;white-space:nowrap;font-size:15px;font-weight:700;border-bottom:3px solid transparent}
+nav a:hover,nav a[aria-current="location"]{border-color:var(--sage);color:var(--ink)}
+section{padding-top:38px;scroll-margin-top:64px}
+.shead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding-bottom:8px}
+h2{font-size:clamp(23px,3vw,30px);color:var(--sage);line-height:1.2;letter-spacing:-.035em}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6%}
+.item{display:flex;justify-content:space-between;gap:16px;padding:17px 0;border-bottom:1px solid var(--line)}
+.name{font-weight:700;line-height:1.45}
+.cn,.note{display:block;margin-top:4px;font-weight:400;line-height:1.5}
+.price{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--sage);font-size:15px;line-height:1.65}
+.price span{display:block}
+.price.one{font-weight:700}
+footer{padding:52px 0 12px;text-align:center}
+@media(max-width:760px){
+ main{padding:0 20px 20px}
+ header{padding-top:14px}
+ header div{margin:16px 0 10px}
+ .grid{grid-template-columns:1fr}
+ nav{margin-right:-20px;padding-right:20px;gap:22px}
+ section{padding-top:28px}
+ .item{gap:12px;padding:14px 0}
+ .shead{padding-bottom:4px}
+}

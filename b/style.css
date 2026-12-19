@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
-:root{--pink:#fcd9f3;--mint:#b5ebe3;--cream:#fffef5}
-body{margin:0;background:var(--pink);color:#100d0e;font:18px/1.45 Georgia,"Times New Roman",serif}
+:root{--sage:#D4DDCF;--mint:#bfceb9;--cream:#fffef5}
+body{margin:0;background:var(--sage);color:#100d0e;font:18px/1.45 Georgia,"Times New Roman",serif}
 a{color:inherit;text-decoration:none}
 header,nav,.actions,footer,.row,.fields{display:flex;align-items:center;justify-content:space-between}
 header{position:relative;z-index:3;padding:18px 4%;gap:25px}
@@ -28,11 +28,13 @@ h1 img{display:block;width:100%}
 .story{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:5vw 0}
 .actions{justify-content:center;gap:1vw;flex-wrap:wrap}
 .actions .btn{font-size:2.45vw;padding:1vw 2.2vw;letter-spacing:-.04em}
-.script{font:italic 4.4vw/1.02 "Snell Roundhand","Brush Script MT",Georgia,serif;letter-spacing:-.055em;transform:rotate(-5deg);color:white;text-shadow:0 0 3px #e92980,0 0 12px #fa68b5,0 0 22px #fb5bb0}
-small{display:flex;align-items:center;gap:8px;font:14px Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase}
-p{color:#403239;line-height:1.6;font:16px/1.6 Arial,sans-serif}
-section{padding:70px 6% 95px;text-align:center;max-width:900px;margin:auto;min-height:65vh}section small{justify-content:center;color:#643148}h2{font-size:clamp(42px,4.2vw,80px);margin:14px 0 36px}section p{margin:25px auto;max-width:640px}#crafts{max-width:1700px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2vw;text-align:left}.pic{aspect-ratio:1.12;background:url(crafts.webp) var(--pos)/201% 201%;border-radius:16px}h3{font-size:28px;margin:20px 0 8px}.grid p{margin:10px 0;font-size:15px}.grid b{color:#713850}
-footer{padding:50px 6%;background:var(--mint);gap:24px;flex-wrap:wrap}footer h2{margin:0}fieldset{border:0;padding:0;margin:0 0 30px}legend{margin:auto auto 12px}.fields{justify-content:center;gap:16px;margin-bottom:28px}input,select,fieldset label,.row button{background:#fff;border:1px solid #dbcabc;border-radius:14px;padding:12px;margin:4px}fieldset label{display:inline-block;cursor:pointer;position:relative}fieldset input{position:absolute;opacity:0}label:has(:checked){background:var(--mint);border-color:#b65b56}label:focus-within{outline:2px solid #693a2b}.fields label{display:grid}
+.script{font:500 3.4vw/1.14 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.035em;color:#304931}
+nav,.btn,footer,section,small,.tagline,dialog{font-family:"Helvetica Neue",Arial,sans-serif}
+nav{font-size:16px}
+small{display:flex;align-items:center;gap:8px;font:14px Arial,sans-serif;letter-spacing:.12em;text-transform:none}
+p{color:#344035;line-height:1.6;font:16px/1.6 Arial,sans-serif}
+section{padding:70px 6% 95px;text-align:center;max-width:900px;margin:auto;min-height:65vh}section small{justify-content:center;color:#40583e}h2{font-size:clamp(42px,4.2vw,80px);margin:14px 0 36px}section p{margin:25px auto;max-width:640px}#crafts{max-width:1700px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2vw;text-align:left}.pic{aspect-ratio:1.12;background:url(crafts.webp) var(--pos)/201% 201%;border-radius:16px}h3{font-size:28px;margin:20px 0 8px}.grid p{margin:10px 0;font-size:15px}.grid b{color:#364f39}
+footer{padding:50px 6%;background:var(--mint);gap:24px;flex-wrap:wrap}footer h2{margin:0}fieldset{border:0;padding:0;margin:0 0 30px}legend{margin:auto auto 12px}.fields{justify-content:center;gap:16px;margin-bottom:28px}input,select,fieldset label,.row button{background:#fff;border:1px solid #dbcabc;border-radius:14px;padding:12px;margin:4px}fieldset label{display:inline-block;cursor:pointer;position:relative}fieldset input{position:absolute;opacity:0}label:has(:checked){background:var(--mint);border-color:#51704b}label:focus-within{outline:2px solid #693a2b}.fields label{display:grid}
 .row{text-align:left;padding:18px 0;border-bottom:1px solid #dccabc;gap:10px}.row div:first-child{flex:1}.row button{border-radius:50%;width:37px;padding:5px}.row button:hover{background:var(--mint)}.row select{padding:5px;font-size:14px}.row i{display:block;font-style:normal;font-size:14px;color:#775e52}#items{margin:16px 0 32px}dialog{width:min(440px,92vw);border:none;border-radius:20px;background:var(--cream);color:inherit;padding:32px}dialog h2{font-size:36px}dialog div{white-space:pre-line}dialog::backdrop{background:#311b147a}
 
 #crafts{border-top:1px solid #17061224}
@@ -63,7 +65,7 @@ h1{width:min(42vw,220px)}
 .story{display:flex;flex-direction:column;gap:32px;padding:27px 0 38px}
 .actions{gap:10px}
 .actions .btn{font-size:clamp(17px,4.9vw,28px);padding:10px 5vw}
-.script{font-size:9vw}
+.script{font-size:7vw}
 section{padding:50px 5%}footer{display:grid;text-align:center}footer img{width:42px}
 .grid{gap:24px 14px}h3{font-size:24px}.row{font-size:15px;gap:5px}.row button{margin:2px;width:32px}.row select{margin:4px 0}input{min-width:0}.fields label{min-width:0}
 }
