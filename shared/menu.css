@@ -43,23 +43,7 @@ footer{padding:52px 0 12px;text-align:center}
 .sage .plain-header,html:not(.sage) .brand-header{display:none}
 .sage body{background:#D4DDCF}
 .sage main{max-width:1020px;margin:28px auto 44px;padding:14px 36px 58px;border-radius:28px;background:#fffdf8}
-.sage nav{
- gap:8px;padding:14px 2px;background:rgba(255,249,240,.94);
- backdrop-filter:blur(6px);border:0;scrollbar-width:none
-}
-.sage nav::-webkit-scrollbar{display:none}
-.sage nav a{
- flex:none;background:#fff;color:#5C7A5E;border:1.5px solid #E3C9A8;
- border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600
-}
-.sage nav a:is(:focus-visible,[aria-current="location"]){background:#5C7A5E;color:#fff}
-@media(hover:hover){
- .sage nav a:hover{background:#5C7A5E;color:#fff}
-}
-@media(prefers-reduced-motion:no-preference){
- .sage nav a{transition:background-color .15s,color .15s}
-}
-.sage section{scroll-margin-top:76px}
+.sage nav{background:#fffdf8;justify-content:space-between}
 .brand-header{text-align:center;line-height:normal;color:#22332C;padding:56px 0 8px}
 .brand-header .brand{font:700 clamp(38px,6vw,58px) Fraunces,Georgia,serif;letter-spacing:.06em;color:#5C7A5E}
 .brand a{color:inherit}
@@ -73,4 +57,11 @@ footer{padding:52px 0 12px;text-align:center}
 @media(max-width:370px){
  .brand-header .tag{letter-spacing:.22em;font-size:11px}
  .brand-header .brand{font-size:34px}
+}
+
+/* Sage category links retain their natural width in every state. */
+.sage nav a{color:#57635a;border-bottom:4px solid transparent}
+.sage nav a:is(:hover,:focus-visible,[aria-current="location"]){
+ color:#124d32;border-color:#276344;
+ background:linear-gradient(#d4e5cf,#d4e5cf) center calc(50% + 7px) / 100% .65em no-repeat
 }
