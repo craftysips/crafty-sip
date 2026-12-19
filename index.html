@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crafty Sip · A / B</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#292425;font:14px Arial;color:white}
+nav{padding:9px 3%;display:flex;align-items:center;justify-content:center;gap:10px}a{color:white;text-decoration:none;padding:10px 20px;border-radius:30px;border:1px solid #817876}
+a[aria-current=true]{color:#261f1b;background:#fff2de}a+a[aria-current=true]{background:#fcd9f3}
+span{position:absolute;left:3%;font:20px Georgia}small{position:absolute;right:3%;color:#eee}
+iframe{border:0;width:100%;flex:1;background:white}
+@media(max-width:720px){span{display:none}small{position:static;font-size:11px}a{padding:10px 13px}nav{gap:6px}}
+</style></head><body>
+<nav aria-label="Choose a design"><span>Crafty Sip</span><a href="#A">A · Cream</a><a href="#B">B · Pink</a><small>Preview only</small></nav>
+<iframe title="A · Cream" src="a/index.html"></iframe><iframe hidden title="B · Pink" src="b/index.html"></iframe>
+<script>
+function show(){
+const active=location.hash==='#B'?1:0;
+document.querySelectorAll('iframe').forEach((el,i)=>el.hidden=i!==active);
+document.querySelectorAll('a').forEach((el,i)=>el.setAttribute('aria-current',String(i===active)));
+}
+window.onhashchange=show;show();
+</script></body></html>
