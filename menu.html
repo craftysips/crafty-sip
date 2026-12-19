@@ -1,14 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="sage">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crafty Sip — Menu</title>
-<link rel="stylesheet" href="shared/menu.css">
+<script>
+const from = new URLSearchParams(location.search).get('from');
+if (from === 'c' || from === 'd') document.documentElement.classList.remove('sage');
+</script>
+<link rel="stylesheet" href="shared/menu.css?v=2">
 </head>
 <body>
 <main>
-<header>
+<header class="brand-header"><p class="brand"><a href="b/index.html#home" aria-label="Back to Crafty Sip home">CRAFTY SIP</a></p><p class="tag">MAKE IT · SIP IT · CREATE IT</p><h1>Menu</h1><p class="sub">R = Regular &nbsp;·&nbsp; L = Large</p></header>
+<header class="plain-header">
 <a href="b/index.html#home" id="back" aria-label="Back to Crafty Sip home">← Crafty Sip</a>
 <div><h1>Menu</h1><p>R = Regular &nbsp;·&nbsp; L = Large</p></div>
 </header>
@@ -73,7 +78,6 @@
 <footer>Crafty Sip · 1075 Reading Road, Mason, OH 45040</footer>
 </main>
 <script>
-const from = new URLSearchParams(location.search).get('from');
 if (['b','c','d'].includes(from)) document.querySelector('#back').href = from + '/index.html#home';
 const tabs = [...document.querySelectorAll('nav a')];
 const sections = [...document.querySelectorAll('section')];

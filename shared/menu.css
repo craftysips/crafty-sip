@@ -37,3 +37,24 @@ footer{padding:52px 0 12px;text-align:center}
  .item{gap:12px;padding:14px 0}
  .shead{padding-bottom:4px}
 }
+
+/* B and direct menu links */
+@font-face{font-family:Fraunces;src:url(fraunces.ttf) format("truetype");font-weight:700;font-display:swap}
+.sage .plain-header,html:not(.sage) .brand-header{display:none}
+.sage body{background:#D4DDCF}
+.sage main{max-width:1020px;margin:28px auto 44px;padding:14px 36px 58px;border-radius:28px;background:#fffdf8}
+.sage nav{background:#fffdf8;justify-content:space-between}
+.brand-header{text-align:center;line-height:normal;color:#22332C;padding:56px 0 8px}
+.brand-header .brand{font:700 clamp(38px,6vw,58px) Fraunces,Georgia,serif;letter-spacing:.06em;color:#5C7A5E}
+.brand a{color:inherit}
+.brand-header .tag{letter-spacing:.32em;font-size:12px;font-weight:600;color:#B08D5F;margin:10px 0 0}
+.brand-header h1{font:700 clamp(26px,4vw,36px) Fraunces,Georgia,serif;letter-spacing:normal;margin:26px 0 4px}
+.brand-header .sub{color:#A08B72;font-size:16px}
+@media(max-width:720px){
+ .sage main{margin:0;padding:10px 18px 50px;border-radius:0;border-top:8px solid #D4DDCF}
+ .sage nav{margin-right:-18px;padding-right:18px}
+}
+@media(max-width:370px){
+ .brand-header .tag{letter-spacing:.22em;font-size:11px}
+ .brand-header .brand{font-size:34px}
+}
