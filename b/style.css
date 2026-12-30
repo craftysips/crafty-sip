@@ -71,3 +71,5 @@ section{padding:50px 5%}footer{display:grid;text-align:center}footer img{width:4
 }
 @media(max-width:480px){.grid{grid-template-columns:1fr}.grid article{text-align:center}.pic{aspect-ratio:1.45;background-size:201% auto}.row button{width:30px}}
 .story{overflow:clip}
+
+footer .ig{display:inline-flex;align-items:center;gap:7px;margin-top:6px;color:#254932;font-weight:600}
