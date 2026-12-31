@@ -48,6 +48,7 @@ html:has(.order[open]){overflow:hidden}
  .order .tools{gap:8px}
 }
 .order #test-code{box-sizing:border-box;width:100%;border:1px solid #bbc9b8;padding:10px;border-radius:10px;font:inherit}.order #test-code:focus-visible{outline:3px solid #226297}
+.order .pickup-name{box-sizing:border-box;width:100%;border:1px solid #bbc9b8;padding:10px;border-radius:10px;font:inherit;margin-bottom:12px}.order .pickup-name:focus-visible{outline:3px solid #226297}
 
 .order .pickup-ticket{text-align:center;padding:18px 14px 8px;margin:10px 0 16px;background:#edf2e8;color:#234a34;border-radius:18px}
 .order .pickup-ticket p{margin:4px 0}
@@ -60,3 +61,8 @@ html:has(.order[open]){overflow:hidden}
 .order :is([data-stage="completed"],[data-stage="canceled"],[data-stage="failed"]) .pickup-status:before{background:#68756a}
 .order .pickup-ticket .pickup-when{margin-top:14px;font-weight:600;font-size:15px}
 .order .pickup-sync{display:flex;align-items:center;justify-content:center;gap:14px;font-size:14px;flex-wrap:wrap}
+
+.sage .test-water{max-width:440px;margin:4px auto 12px;align-items:center;padding:10px 16px;background:#edf2e8;border:0;border-radius:16px}
+.sage .test-water .price{margin-left:auto}
+.order :is(input,textarea,select){font-size:16px}
+.sage .item .name{min-width:0;overflow-wrap:anywhere}

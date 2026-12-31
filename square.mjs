@@ -1,6 +1,6 @@
 import {reserve,track} from './pickup.mjs';
 export {PickupNumbers} from './pickup.mjs';
-// Test-only endpoint. There is intentionally no production host or card input.
+import {checkout} from "./checkout.mjs";
 const reply = (status, data) => Response.json(data, {status, headers:{'Cache-Control':'no-store'}});
 const fail = (status, error) => reply(status,{error});
 const money = amount => ({amount,currency:'USD'});
@@ -9,7 +9,7 @@ const pick = (list, n) => {
   return list[n];
 };
 
-function lines(html, items) {
+function lines(html, items, testWater=false) {
   // Read only the deployed menu, excluding price-like text in descriptions.
   const catalog = new Map();
   for (const row of html.split('<div class="item').slice(1)) {
@@ -17,6 +17,7 @@ function lines(html, items) {
     const price = row.match(/<div class="price[^"]*">([\s\S]*?)<\/div>/)?.[1];
     if (name && price) catalog.set(name,Array.from(price.matchAll(/\$(\d+)\.(\d\d)/g),m=>Number(m[1]+m[2])));
   }
+  if (testWater) catalog.set('Water',[1]);
   if (!Array.isArray(items) || !items.length || items.length>50) throw Error('cart');
   return items.map(({name,qty,size,ice,sugar,flavor,note})=>{
     const prices = catalog.get(name);
@@ -38,7 +39,9 @@ export default {
  async fetch(req,env) {
   const url = new URL(req.url);
   if(url.pathname==='/api/pickup/status')return track(req,env);
+  if (url.pathname.startsWith("/api/checkout")) return checkout(req,env,lines);
   if (url.pathname!=='/api/sandbox/pickup') return env.ASSETS.fetch(req);
+  if (env.CHECKOUT_MODE==='live' || ['thecraftysip.com','www.thecraftysip.com'].includes(url.hostname)) return fail(404,'Not found.');
   if (req.method!=='POST' || req.headers.get('origin')!==url.origin ||
       req.headers.get('content-type')!=='application/json') return fail(403,'Invalid request.');
   const {SQUARE_SANDBOX_TOKEN:rawToken,SQUARE_SANDBOX_LOCATION_ID:rawLocation,SANDBOX_TEST_CODE:code}=env;
@@ -57,7 +60,7 @@ export default {
   try {
     const asset=await env.ASSETS.fetch(new URL('/menu',url));
     if (!asset.ok) return fail(503,'Menu unavailable.');
-    line_items=lines(await asset.text(),items);
+    line_items=lines(await asset.text(),items,true);
   } catch { return fail(400,'Check your items and refresh the menu.'); }
   const total=line_items.reduce((s,i)=>s+i.quantity*i.base_price_money.amount,0);
   if (subtotal!==total) return fail(409,'Menu prices changed. Reload the menu.');
