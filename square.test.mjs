@@ -41,3 +41,18 @@ test('Scheduled order, payment failure and idempotent retry',async t=>{
   assert.equal(calls[1].body.order_id,'test');
   assert.equal(calls[1].body.source_id,'cnon:card-nonce-ok');
 });
+test('ASAP lets Square calculate the pickup time from ten minutes of prep',async t=>{
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    calls.push(JSON.parse(init.body));
+    return Response.json(url.endsWith('/orders')?
+      {order:{id:'now',total_money:{amount:1650,currency:'USD'}}}:
+      {payment:{status:'COMPLETED',order_id:'now'}});
+  });
+  assert.equal((await submit({pickup:'ASAP'})).status,200);
+  const details=calls[0].order.fulfillments[0].pickup_details;
+  assert.equal(details.schedule_type,'ASAP');
+  assert.equal(details.prep_time_duration,'PT10M');
+  assert.ok(!('pickup_at' in details));
+  assert.equal((await submit({pickup:'later'})).status,400);
+});

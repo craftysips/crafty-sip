@@ -48,7 +48,7 @@ export default {
   const body=await req.json().catch(()=>null);
   const {id,pickup,items,subtotal}=body||{};
   if (typeof id!=='string' || !/^[a-f0-9-]{36}$/.test(id) ||
-      !Number.isSafeInteger(pickup) || pickup<Date.now()+600000 || pickup>Date.now()+7*86400000)
+      !(pickup==='ASAP' || (Number.isSafeInteger(pickup) && pickup>=Date.now()+600000 && pickup<=Date.now()+7*86400000)))
     return fail(400,'Select a pickup time within the next seven days.');
   let line_items;
   try {
@@ -92,8 +92,8 @@ export default {
     const {order}=await square('orders',{idempotency_key:id,order:{
       location_id,line_items,reference_id:id,
       fulfillments:[{type:'PICKUP',state:'PROPOSED',pickup_details:{
-        recipient:{display_name:'Crafty Sip Test'},schedule_type:'SCHEDULED',
-        pickup_at:new Date(pickup).toISOString(),prep_time_duration:'PT10M'
+        recipient:{display_name:'Crafty Sip Test'},prep_time_duration:'PT10M',
+        ...(pickup==='ASAP'?{schedule_type:'ASAP'}:{schedule_type:'SCHEDULED',pickup_at:new Date(pickup).toISOString()})
       }}]
     }});
     orderId=order.id;

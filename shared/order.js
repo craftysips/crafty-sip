@@ -206,6 +206,22 @@
     const first = Math.ceil((Date.now()+step)/step)*step;
     for(let slot=first;slot<Date.now()+7*86400000;slot+=step)
       time.add(new Option(format.format(slot),String(slot)));
+    const timing=el('fieldset'), choices=el('div','choices');
+    timing.append(el('legend','','Pickup time'),choices);
+    const later=el('div');
+    later.append(label,time);
+    const estimate=el('p','secondary','Ready in about 10 minutes');
+    const radios=['ASAP','Schedule for later'].map((title,i)=>{
+      const option=el('label'),radio=el('input');
+      radio.type='radio';
+      radio.name='pickup-mode';
+      radio.checked=i===0;
+      radio.onchange=()=>{later.hidden=i===0;estimate.hidden=i!==0;};
+      option.append(radio,el('span','',title));
+      choices.append(option);
+      return radio;
+    });
+    later.hidden=true;
     const code = el('input');
     code.id='test-code';
     code.type='password';
@@ -218,7 +234,7 @@
     const back = button('Back to cart','order-link',viewCart);
     const send = button('Place Square test order','primary solo',async()=>{
       if (!code.value) { status.textContent='Enter your private test code.'; code.focus(); return; }
-      const payload = {pickup:Number(time.value),subtotal:sum(cart),
+      const payload = {pickup:radios[0].checked?'ASAP':Number(time.value),subtotal:sum(cart),
         items:cart.map(i=>({...i,name:products[i.id].name}))};
       const signature=JSON.stringify(payload);
       if (state.pending?.signature!==signature) {
@@ -226,7 +242,7 @@
         save();
       }
       busy=true;
-      const controls=[send,back,time,code,panel.querySelector('.close')];
+      const controls=[send,back,time,code,...radios,panel.querySelector('.close')];
       controls.forEach(n=>n.disabled=true);
       status.textContent='Sending test order to Square…';
       try {
@@ -238,7 +254,7 @@
           status.textContent=data.error || 'Test failed. Check Sandbox Orders.';
           return;
         }
-        const order={id:data.orderId,date:'Pickup '+format.format(payload.pickup),service:'Sandbox',items};
+        const order={id:data.orderId,date:payload.pickup==='ASAP'?'ASAP pickup · About 10 minutes':'Pickup '+format.format(payload.pickup),service:'Sandbox',items};
         state.orders=[order,...state.orders].slice(0,10);
         delete state.pending;
         cart.length=0;
@@ -251,9 +267,12 @@
         controls.forEach(n=>n.disabled=false);
       }
     });
-    if (state.pending && [...time.options].some(o=>o.value===String(state.pending.pickup)))
+    if (state.pending && [...time.options].some(o=>o.value===String(state.pending.pickup))) {
       time.value=String(state.pending.pickup);
-    panel.append(label,time,access,code,status,send,back);
+      radios[1].checked=true;
+      radios[1].onchange();
+    }
+    panel.append(timing,estimate,later,access,code,status,send,back);
   }
   function review() {
     const panel = open('Review order');
