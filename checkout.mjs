@@ -1,3 +1,4 @@
+import {fetchSquare} from './throttle.mjs';
 import {reserve} from './pickup.mjs';
 // Live checkout never uses test credentials or a simulated card.
 const json=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -31,7 +32,7 @@ function config(env,url) {
 }
 async function square(cfg,path,body) {
   const base=cfg.live?'https://connect.squareup.com':'https://connect.squareupsandbox.com';
-  const response=await fetch(base+'/v2/'+path,{
+  const response=await fetchSquare(base+'/v2/'+path,{
     method:body?'POST':'GET',redirect:'manual',
     headers:{Authorization:'Bearer '+cfg.token,'Content-Type':'application/json','Square-Version':'2025-10-16'},
     body:body?JSON.stringify(body):undefined

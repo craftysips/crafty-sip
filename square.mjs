@@ -1,3 +1,4 @@
+import {fetchSquare} from './throttle.mjs';
 import {reserve,track} from './pickup.mjs';
 export {PickupNumbers} from './pickup.mjs';
 import {checkout} from "./checkout.mjs";
@@ -99,7 +100,7 @@ export default {
         body:JSON.stringify(payload)
       };
       diagnostic='Square '+path+' connection failed';
-      res=await fetch('https://connect.squareupsandbox.com/v2/'+path,init);
+      res=await fetchSquare('https://connect.squareupsandbox.com/v2/'+path,init);
       diagnostic='Square '+path+' HTTP '+res.status;
       data=await res.json();
     } catch (err) {

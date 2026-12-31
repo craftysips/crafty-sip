@@ -223,7 +223,7 @@ test('Timeout, rate limit, wrong link host, then retry with the original key',as
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     keys.push(JSON.parse(init.body).idempotency_key);
     if(keys.length===1)throw new DOMException('timeout','TimeoutError');
-    if(keys.length===2)return new Response(null,{status:429});
+    if(keys.length===2)return new Response(null,{status:429,headers:{'Retry-After':'60'}});
     return Response.json({payment_link:{order_id:'testWater',url:keys.length===3?'https://square.link/u/test':'https://sandbox.square.link/u/test'}});
   });
   for(const status of [502,502,502,200])assert.equal((await hostedRequest(cfg,data)).status,status);
@@ -274,4 +274,22 @@ test('Sandbox provider rejections never return a successful order or ticket',asy
     assert.ok(data.error.includes(expected));
     assert.ok(!data.paid && !data.ticket);
   }
+});
+
+import {fetchSquare} from './throttle.mjs';
+test('Retry 429 with backoff, same POST body and key, and stop on declines or long wait',async t=>{
+  const init={method:'POST',body:JSON.stringify({idempotency_key:crypto.randomUUID()})};
+  const waits=[],codes=[429,429,200,400,429];
+  const mock=t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(options.body,init.body);
+    const status=codes.shift();
+    return new Response('{}',{status,headers:{'Retry-After':codes.length?'1':'60'}});
+  });
+  const send=()=>fetchSquare('https://connect.squareupsandbox.com/v2/orders',init,ms=>waits.push(ms));
+  assert.equal((await send()).status,200);
+  assert.equal(waits.length,2);
+  assert.ok(waits.every(x=>x>=1000));
+  assert.equal((await send()).status,400);
+  assert.equal((await send()).status,429);
+  assert.equal(mock.mock.callCount(),5);
 });
