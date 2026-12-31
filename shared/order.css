@@ -48,3 +48,4 @@ html:has(.order[open]){overflow:hidden}
  .order .tools{gap:8px}
 }
 .order #test-code{box-sizing:border-box;width:100%;border:1px solid #bbc9b8;padding:10px;border-radius:10px;font:inherit}.order #test-code:focus-visible{outline:3px solid #226297}
+.order .pickup-name{box-sizing:border-box;width:100%;border:1px solid #bbc9b8;padding:10px;border-radius:10px;font:inherit;margin-bottom:12px}.order .pickup-name:focus-visible{outline:3px solid #226297}

@@ -1,4 +1,4 @@
-// Test-only endpoint. There is intentionally no production host or card input.
+import {checkout} from "./checkout.mjs";
 const reply = (status, data) => Response.json(data, {status, headers:{'Cache-Control':'no-store'}});
 const fail = (status, error) => reply(status,{error});
 const money = amount => ({amount,currency:'USD'});
@@ -35,7 +35,9 @@ function lines(html, items) {
 export default {
  async fetch(req,env) {
   const url = new URL(req.url);
+  if (url.pathname.startsWith("/api/checkout")) return checkout(req,env,lines);
   if (url.pathname!=='/api/sandbox/pickup') return env.ASSETS.fetch(req);
+  if (env.CHECKOUT_MODE==='live' || ['thecraftysip.com','www.thecraftysip.com'].includes(url.hostname)) return fail(404,'Not found.');
   if (req.method!=='POST' || req.headers.get('origin')!==url.origin ||
       req.headers.get('content-type')!=='application/json') return fail(403,'Invalid request.');
   const {SQUARE_SANDBOX_TOKEN:rawToken,SQUARE_SANDBOX_LOCATION_ID:rawLocation,SANDBOX_TEST_CODE:code}=env;

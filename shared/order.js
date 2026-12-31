@@ -1,4 +1,4 @@
-(() => {
+(async () => {
   if (!document.documentElement.classList.contains('sage')) return;
   const $ = s => document.querySelector(s);
   const el = (tag, cls, text) => {
@@ -35,9 +35,16 @@
     ...(products[i.id].prices.length > 1 ? [sizes[i.size],ice[i.ice],sugar[i.sugar]+' sugar'] : []),
     i.flavor ? flavors[i.flavor] : '',i.note
   ].filter(Boolean).join(' · ');
-  const sandbox = new URLSearchParams(location.search).get('sandbox')==='1';
+  const sandbox = !['thecraftysip.com','www.thecraftysip.com'].includes(location.hostname) && new URLSearchParams(location.search).get('sandbox')==='1';
+  let hosted=null;
+  if(!sandbox && (['thecraftysip.com','www.thecraftysip.com'].includes(location.hostname)||new URLSearchParams(location.search).has('checkout'))){
+    try {
+      const response=await fetch('/api/checkout/options',{signal:AbortSignal.timeout(5000)});
+      if(response.ok)hosted=await response.json();
+    }catch{}
+  }
   let busy=false;
-  const key = sandbox ? 'crafty-sip.square.test.v1' : 'crafty-sip.sage.demo.v1';
+  const key = hosted ? 'crafty-sip.checkout.'+(hosted.live?'live':'test') : sandbox ? 'crafty-sip.square.test.v1' : 'crafty-sip.sage.demo.v1';
   let state = {cart:[],orders:[]};
   try {
     const saved = JSON.parse(localStorage.getItem(key));
@@ -45,7 +52,7 @@
   } catch {}
   let cart = state.cart;
   const table = new URLSearchParams(location.search).get('table');
-  let service = !sandbox && /^(?:[1-9]|10|11)$/.test(table) ? 'Table '+table : 'Pickup';
+  let service = !hosted && !sandbox && /^(?:[1-9]|10|11)$/.test(table) ? 'Table '+table : 'Pickup';
   const dialog = el('dialog','order');
   const info = el('div','order-info');
   $('.brand-header').after(info);
@@ -78,7 +85,8 @@
     const n = cart.reduce((a,i)=>a+i.qty,0);
     bar.hidden = !n;
     bar.replaceChildren(el('span','','View cart ('+n+')'),amount(sum(cart)));
-    info.replaceChildren(el('span','',sandbox?'Square Sandbox · Pickup':service+' · Demo only'),button('Cart ('+n+')','order-link',viewCart));
+    info.replaceChildren(el('span','',hosted?.live?'Order for pickup':sandbox||hosted?'Square Sandbox · Pickup':service+' · Demo only'),button('Cart ('+n+')','order-link',viewCart));
+    if (hosted && state.checkout) info.append(button('Check payment','order-link',checkPayment));
     if (state.orders.length) info.append(button('My orders','order-link',historyView));
     if (temporary) info.append('Storage unavailable. This tab only.');
   }
@@ -191,20 +199,100 @@
     label.htmlFor = select.id;
     ['Pickup',...Array.from({length:11},(_,i)=>'Table '+(i+1))].forEach(s=>select.add(new Option(s,s,false,s===service)));
     select.onchange = ()=>{service=select.value;refresh();};
-    if (!sandbox) panel.append(label,select);
+    if (!sandbox && !hosted) panel.append(label,select);
     panel.append(row(el('strong','','Subtotal'),subtotal),
       button('Review order','primary solo',review),button('Keep browsing','order-link',()=>dialog.close()));
+  }
+  async function checkPayment() {
+    const pending=state.checkout;
+    if (!pending) return;
+    const panel=open('Check payment');
+    const status=el('p','notice','Checking with Square…');
+    status.setAttribute('role','status');
+    panel.append(status);
+    try {
+      const response=await fetch('/api/checkout/status',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:pending.id,orderId:pending.orderId}),signal:AbortSignal.timeout(12000)});
+      const data=await response.json();
+      if(response.ok && data.paid && state.checkout===pending){
+        const order={...pending.order,id:pending.orderId,total:data.total};
+        state.orders=[order,...state.orders].slice(0,10);
+        if(JSON.stringify(cart)===pending.cart)cart.length=0;
+        delete state.checkout;
+        delete state.pending;
+        save();
+        receipt(order);
+        return;
+      }
+    } catch {}
+    status.textContent='Payment not confirmed. Check your Square receipt before paying again.';
+    panel.append(el('p','secondary','Order '+pending.orderId),button('Check again','primary solo',checkPayment),
+      button('Back to cart','order-link',viewCart));
+  }
+  function hostedReview(panel,items,controls) {
+    const {timing,estimate,later,radios,time,format,access,code,back}=controls;
+    const name=el('input');
+    name.className='pickup-name';
+    name.id='pickup-name';
+    name.maxLength=60;
+    name.autocomplete='given-name';
+    const label=el('label','label','Name for pickup');
+    label.htmlFor=name.id;
+    const status=el('p','notice',hosted.live?'Review taxes and your final total on Square.':'Sandbox only. Use a fictional name and test card.');
+    status.setAttribute('role','status');
+    const send=button(hosted.live?'Continue to Square':'Test Square checkout','primary solo',async()=>{
+      if (!name.value.trim()) {name.focus();status.textContent='Enter a name for pickup.';return;}
+      if(!hosted.live&&!code.value){code.focus();return;}
+      const pickup=radios[0].checked?'ASAP':Number(time.value);
+      const payload={pickup,subtotal:sum(cart),name:name.value.trim(),items:cart.map(i=>({...i,name:products[i.id].name}))};
+      const signature=JSON.stringify(payload);
+      if(state.pending?.signature!==signature)state.pending={signature,id:crypto.randomUUID(),pickup};
+      save();
+      if(temporary){status.textContent='Enable site storage to continue to Square.';return;}
+      const locked=[send,back,name,time,code,...radios,panel.querySelector('.close')];
+      const previous=locked.map(n=>n.disabled);
+      busy=true;
+      locked.forEach(n=>n.disabled=true);
+      status.textContent='Opening Square…';
+      try {
+        const id=state.pending.id;
+        const response=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json',
+          ...(!hosted.live?{'X-Test-Code':code.value}:{})},body:JSON.stringify({...payload,id}),signal:AbortSignal.timeout(20000)});
+        const data=await response.json();
+        if(!response.ok){status.textContent=data.error||'Checkout unavailable.';return;}
+        const target=new URL(data.url);
+        if(target.origin!==(hosted.live?'https://square.link':'https://sandbox.square.link'))throw Error();
+        state.checkout={id,orderId:data.orderId,cart:JSON.stringify(cart),
+          order:{items,date:pickup==='ASAP'?'ASAP pickup':'Pickup '+format.format(pickup),service:hosted.live?'Pickup':'Sandbox'}};
+        save();
+        if(temporary)throw Error();
+        location.assign(target.href);
+      } catch {status.textContent='Could not open Square. Check your connection.';}
+      finally {busy=false;locked.forEach((n,i)=>n.disabled=previous[i]);}
+    });
+    if(!hosted.asap){
+      radios[0].disabled=true;
+      radios[1].checked=true;
+      radios[1].onchange();
+      estimate.textContent='ASAP is unavailable.';
+    }
+    if(!hosted.slots.length)radios[1].disabled=true;
+    panel.append(timing,estimate,later,label,name);
+    if(!hosted.live)panel.append(access,code);
+    if(!hosted.asap&&!hosted.slots.length){send.disabled=true;status.textContent='No pickup times available.';}
+    panel.append(status,send,back);
   }
   function sandboxReview(panel,items) {
     const time = el('select');
     time.id = 'pickup-slot';
-    const label = el('label','label','Test pickup time · Mason, Ohio (ET)');
+    const label = el('label','label','Pickup time · Mason, Ohio (ET)');
     label.htmlFor = time.id;
     const format = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',
       weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
     const step = 15*60000;
     const first = Math.ceil((Date.now()+step)/step)*step;
-    for(let slot=first;slot<Date.now()+7*86400000;slot+=step)
+    if(hosted)for(const slot of hosted.slots)time.add(new Option(format.format(slot),String(slot)));
+    else for(let slot=first;slot<Date.now()+7*86400000;slot+=step)
       time.add(new Option(format.format(slot),String(slot)));
     const timing=el('fieldset'), choices=el('div','choices');
     timing.append(el('legend','','Pickup time'),choices);
@@ -232,6 +320,7 @@
     const status = el('p','notice','Test only. No real charge or café pickup. Use fictional notes.');
     status.setAttribute('role','status');
     const back = button('Back to cart','order-link',viewCart);
+    if(hosted)return hostedReview(panel,items,{timing,estimate,later,radios,time,format,access,code,back});
     const send = button('Place Square test order','primary solo',async()=>{
       if (!code.value) { status.textContent='Enter your private test code.'; code.focus(); return; }
       const payload = {pickup:radios[0].checked?'ASAP':Number(time.value),subtotal:sum(cart),
@@ -276,10 +365,16 @@
   }
   function review() {
     const panel = open('Review order');
+    if(hosted && state.checkout){
+      panel.append(el('p','notice','A checkout is pending. Check payment before starting another order.'),
+        button('Check payment','primary solo',checkPayment),
+        button('I did not pay. Start over','order-link',()=>{delete state.checkout;delete state.pending;save();review();}));
+      return;
+    }
     const items = cart.map(i=>({name:products[i.id].name,qty:i.qty,options:details(i),total:cost(i)*i.qty}));
     panel.append(el('strong','',service));
     summary(panel,items);
-    if (sandbox) return sandboxReview(panel,items);
+    if (hosted || sandbox) return sandboxReview(panel,items);
     panel.append(el('p','notice','Demo only. The café won’t receive this order. No payment will be taken.'),
       button('Place demo order','primary solo',event=>{
         if (!cart.length) return;
@@ -292,15 +387,15 @@
       }),button('Back to cart','order-link',viewCart));
   }
   function receipt(order) {
-    const panel = open(sandbox?'Square test order':'Demo order');
+    const panel = open(hosted?.live?'Payment received':sandbox||hosted?'Square test order':'Demo order');
     panel.append(el('strong','',order.id+' · '+order.service),el('p','secondary',order.date),
-      el('p','notice',sandbox?'Test payment completed. No real charge or pickup.':(temporary?'Available in this tab only.':'Saved on this device only.')+' The café has not received this order.'));
+      el('p','notice',hosted?.live?'Paid '+money(order.total)+' via Square.':sandbox||hosted?'Test payment completed. No real charge or pickup.':(temporary?'Available in this tab only.':'Saved on this device only.')+' The café has not received this order.'));
     summary(panel,order.items);
     panel.append(button('Back to menu','primary solo',()=>dialog.close()),button('My orders','order-link',historyView));
   }
   function historyView(){
     const panel = open('My orders');
-    panel.append(el('p','secondary','Last 10 test orders on this device.'));
+    panel.append(el('p','secondary','Last 10 orders on this device.'));
     state.orders.forEach(order=>{
       const line = el('div','line');
       line.append(button(order.id+' · '+order.service,'order-link',()=>receipt(order)),el('p','secondary',order.date));
@@ -309,4 +404,6 @@
   }
   products.forEach(({node,name},id)=>node.append(button('+','add-item',()=>customize(id),'Add '+name)));
   refresh();
+  if(hosted&&state.checkout)await checkPayment();
+  addEventListener('pageshow',e=>{if(hosted&&e.persisted)location.reload();});
 })();
