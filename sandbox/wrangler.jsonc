@@ -1,0 +1,13 @@
+{
+  "name": "crafty-sip-sandbox",
+  "main": "../square.mjs",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./dist"
+  },
+  "build": {
+    "command": "mkdir -p dist && cp -R ../index.html ../menu.html ../b ../c ../d ../shared dist/"
+  }
+}
