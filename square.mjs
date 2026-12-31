@@ -55,14 +55,22 @@ export default {
   } catch { return fail(400,'Check your items and refresh the menu.'); }
   const total=line_items.reduce((s,i)=>s+i.quantity*i.base_price_money.amount,0);
   if (subtotal!==total) return fail(409,'Menu prices changed. Reload the menu.');
+  let diagnostic='Square Sandbox';
   async function square(path,payload) {
+    diagnostic='Square '+path+' connection failed';
     const res=await fetch('https://connect.squareupsandbox.com/v2/'+path,{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
       headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Square-Version':'2025-10-16'},
       body:JSON.stringify(payload)
     });
+    diagnostic='Square '+path+' HTTP '+res.status;
     const data=await res.json();
-    if (!res.ok) throw Error('Square request failed');
+    if (!res.ok) {
+      const issue=data.errors?.[0];
+      if (/^[A-Z_]{2,64}$/.test(issue?.code||'')) diagnostic+=' '+issue.code;
+      if (/^[a-z0-9_.[\]-]{1,100}$/.test(issue?.field||'')) diagnostic+=' ('+issue.field+')';
+      throw Error('Square request failed');
+    }
     return data;
   }
   let orderId;
@@ -81,7 +89,7 @@ export default {
     if (payment?.status!=='COMPLETED' || payment.order_id!==orderId) throw Error('payment');
     return reply(200,{orderId,paid:true});
   } catch {
-    return fail(502,(orderId?'Order '+orderId+'. ':'')+'Test payment unconfirmed. Check Sandbox Orders before retrying.');
+    return fail(502,(orderId?'Order '+orderId+'. ':'')+diagnostic+'. Check Sandbox Orders before retrying.');
   }
  }
 };
