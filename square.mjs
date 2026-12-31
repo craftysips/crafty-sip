@@ -36,22 +36,9 @@ function lines(html, items, testWater=false) {
   });
 }
 
-
-async function temporarySandboxTest(req,url,env){
-  if(env.CHECKOUT_MODE!=='hosted-test' || url.hostname!=='crafty-sip-sandbox.craftysips2027.workers.dev' ||
-    req.method!=='POST' || req.headers.get('origin')!==url.origin ||
-    !['/api/checkout','/api/sandbox/pickup'].includes(url.pathname) ||
-    Date.now()>1798759836000)return false;
-  const input=req.headers.get('x-test-code')||'';
-  if(!/^[a-f0-9]{64}$/.test(input))return false;
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input));
-  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')==='e28869cc0660cc3a62edb476e8f5d70d10e31548bcc972e8f4005a63404ffaa2';
-}
-
 export default {
  async fetch(req,env) {
   const url = new URL(req.url);
-  if(await temporarySandboxTest(req,url,env))env={...env,SANDBOX_TEST_CODE:req.headers.get('x-test-code')};
   if(url.pathname==='/api/pickup/status')return track(req,env);
   if (url.pathname.startsWith("/api/checkout")) return checkout(req,env,lines);
   if (url.pathname!=='/api/sandbox/pickup') return env.ASSETS.fetch(req);
