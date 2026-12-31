@@ -19,11 +19,11 @@ function validSlot(hours,at) {
 }
 function config(env,url) {
   const live=env.CHECKOUT_MODE==='live' && ['thecraftysip.com','www.thecraftysip.com'].includes(url.hostname);
-  const sandbox=env.CHECKOUT_MODE==='hosted-test' && url.hostname.endsWith('.workers.dev');
+  const sandbox=env.CHECKOUT_MODE==='hosted-test' && url.hostname==='crafty-sip-sandbox.craftysips2027.workers.dev';
   if(!live&&!sandbox)return;
   const token=(live?env.SQUARE_PRODUCTION_TOKEN:env.SQUARE_SANDBOX_TOKEN)?.trim();
   const location=(live?env.SQUARE_PRODUCTION_LOCATION_ID:env.SQUARE_SANDBOX_LOCATION_ID)?.trim();
-  if(!token||!location||(!live&&!(env.SANDBOX_TEST_CODE?.length>=12)))return;
+  if(!token||!location)return;
   try {
     const hours=JSON.parse(env.PICKUP_HOURS_ET);
     const rates=JSON.parse(env.PICKUP_TAX_PERCENT);
@@ -75,7 +75,6 @@ export async function checkout(req,env,lines) {
       return json(200,paid?{paid,total:order.total_money.amount}:{paid:false});
     }
     if(url.pathname!=='/api/checkout')return error(404,'Unknown request.');
-    if(!cfg.live&&req.headers.get('x-test-code')!==env.SANDBOX_TEST_CODE)return error(403,'Check your test code.');
     if(typeof name!=='string'||!name.trim()||name.length>60||/[\x00-\x1f]/.test(name))return error(400,'Enter a pickup name.');
     const asap=pickup==='ASAP';
     if((!asap&&(!Number.isSafeInteger(pickup)||pickup%900000||pickup<now+10*minute||pickup>now+7*86400000))||

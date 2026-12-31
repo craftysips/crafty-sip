@@ -245,7 +245,7 @@
       button('Back to cart','order-link',viewCart));
   }
   function hostedReview(panel,items,controls) {
-    const {timing,estimate,later,radios,time,format,access,code,back}=controls;
+    const {timing,estimate,later,radios,time,format,back}=controls;
     const name=el('input');
     name.className='pickup-name';
     name.id='pickup-name';
@@ -257,22 +257,20 @@
     status.setAttribute('role','status');
     const send=button(hosted.live?'Continue to Square':'Test Square checkout','primary solo',async()=>{
       if (!name.value.trim()) {name.focus();status.textContent='Enter a name for pickup.';return;}
-      if(!hosted.live&&!code.value){status.textContent='Enter your private test code.';code.focus();return;}
       const pickup=radios[0].checked?'ASAP':Number(time.value);
       const payload={pickup,subtotal:sum(cart),name:name.value.trim(),items:cart.map(i=>({...i,name:products[i.id].name}))};
       const signature=JSON.stringify(payload);
       if(state.pending?.signature!==signature)state.pending={signature,id:crypto.randomUUID(),pickup};
       save();
       if(temporary){status.textContent='Enable site storage to continue to Square.';return;}
-      const locked=[send,back,name,time,code,...radios,panel.querySelector('.close')];
+      const locked=[send,back,name,time,...radios,panel.querySelector('.close')];
       const previous=locked.map(n=>n.disabled);
       busy=true;
       locked.forEach(n=>n.disabled=true);
       status.textContent='Opening Square…';
       try {
         const id=state.pending.id;
-        const response=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json',
-          ...(!hosted.live?{'X-Test-Code':code.value}:{})},body:JSON.stringify({...payload,id}),signal:AbortSignal.timeout(20000)});
+        const response=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,id}),signal:AbortSignal.timeout(20000)});
         const data=await response.json();
         if(!response.ok){status.textContent=data.error||'Checkout unavailable.';return;}
         const target=new URL(data.url);
@@ -293,7 +291,6 @@
     }
     if(!hosted.slots.length)radios[1].disabled=true;
     panel.append(timing,estimate,later,label,name);
-    if(!hosted.live)panel.append(access,code);
     if(!hosted.asap&&!hosted.slots.length){send.disabled=true;status.textContent='No pickup times available.';}
     panel.append(status,send,back);
   }
@@ -325,19 +322,11 @@
       return radio;
     });
     later.hidden=true;
-    const code = el('input');
-    code.id='test-code';
-    code.type='password';
-    code.autocomplete='off';
-    code.placeholder='Private test code';
-    const access = el('label','label','Test code');
-    access.htmlFor=code.id;
     const status = el('p','notice','Test only. No real charge or café pickup. Use fictional notes.');
     status.setAttribute('role','status');
     const back = button('Back to cart','order-link',viewCart);
-    if(hosted)return hostedReview(panel,items,{timing,estimate,later,radios,time,format,access,code,back});
+    if(hosted)return hostedReview(panel,items,{timing,estimate,later,radios,time,format,back});
     const send = button('Place Square test order','primary solo',async()=>{
-      if (!code.value) { status.textContent='Enter your private test code.'; code.focus(); return; }
       const payload = {pickup:radios[0].checked?'ASAP':Number(time.value),subtotal:sum(cart),
         items:cart.map(i=>({...i,name:products[i.id].name}))};
       const signature=JSON.stringify(payload);
@@ -346,12 +335,12 @@
         save();
       }
       busy=true;
-      const controls=[send,back,time,code,...radios,panel.querySelector('.close')];
+      const controls=[send,back,time,...radios,panel.querySelector('.close')];
       controls.forEach(n=>n.disabled=true);
       status.textContent='Sending test order to Square…';
       try {
         const response=await fetch('/api/sandbox/pickup',{method:'POST',
-          headers:{'Content-Type':'application/json','X-Test-Code':code.value},
+          headers:{'Content-Type':'application/json'},
           body:JSON.stringify({...payload,id:state.pending.id}),signal:AbortSignal.timeout(30000)});
         const data=await response.json();
         if (!response.ok || !data.paid || !data.orderId) {
@@ -376,7 +365,7 @@
       radios[1].checked=true;
       radios[1].onchange();
     }
-    panel.append(timing,estimate,later,access,code,status,send,back);
+    panel.append(timing,estimate,later,status,send,back);
   }
   function review() {
     const panel = open('Review order');

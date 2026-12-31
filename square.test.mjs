@@ -15,18 +15,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import app from './square.mjs';
 const html=readFileSync(new URL('./menu.html',import.meta.url),'utf8');
-const env={PICKUP_NUMBERS:counter(),SQUARE_SANDBOX_TOKEN:'fake',SQUARE_SANDBOX_LOCATION_ID:'loc',SANDBOX_TEST_CODE:'example-only',
+const env={PICKUP_NUMBERS:counter(),SQUARE_SANDBOX_TOKEN:'fake',SQUARE_SANDBOX_LOCATION_ID:'loc',TEST_SUBMISSIONS:{limit:async()=>({success:true})},
   ASSETS:{fetch:async()=>new Response(html)}};
-const origin='https://test.example';
+const origin='https://crafty-sip-sandbox.craftysips2027.workers.dev';
 const item={name:'Strawberry Matcha Latte',size:1,ice:0,sugar:2,flavor:0,qty:2,note:''};
 const cart={id:crypto.randomUUID(),pickup:Date.now()+3600000,items:[item],subtotal:1650};
-const submit=(changes={},config=env,code='example-only')=>app.fetch(new Request(origin+'/api/sandbox/pickup',{
-  method:'POST',headers:{origin,'content-type':'application/json','x-test-code':code},
+const submit=(changes={},config=env)=>app.fetch(new Request(origin+'/api/sandbox/pickup',{
+  method:'POST',headers:{origin,'content-type':'application/json'},
   body:JSON.stringify({...cart,...changes})}),config);
 test('Reject invalid configuration, access, pickup, options and pricing before requesting Square',async t=>{
   const spy=t.mock.method(globalThis,'fetch',()=>{throw Error()});
   assert.equal((await submit({},{})).status,503);
-  assert.equal((await submit({},env,'wrong')).status,403);
+  assert.equal((await submit({},{...env,TEST_SUBMISSIONS:{limit:async()=>({success:false})}})).status,429);
   for (const bad of [{pickup:Date.now()},{items:[]},{items:[{...item,flavor:2}]},{items:[{...item,qty:-1}]}])
     assert.equal((await submit(bad)).status,400);
   assert.equal((await submit({subtotal:1})).status,409);
@@ -159,15 +159,15 @@ const testShop=()=>({...env,PICKUP_NUMBERS:counter(),CHECKOUT_MODE:'hosted-test'
   PICKUP_HOURS_ET:shop.PICKUP_HOURS_ET,PICKUP_TAX_PERCENT:'{"default":0}'});
 const water={...item,name:'Water',qty:1,size:0,sugar:0};
 const waterCart=()=>({id:crypto.randomUUID(),pickup:'ASAP',items:[water],name:'Test',subtotal:1});
-const hostedRequest=(config,data,code=env.SANDBOX_TEST_CODE)=>app.fetch(new Request(worker+'/api/checkout',{
-  method:'POST',headers:{origin:worker,'content-type':'application/json','x-test-code':code},body:JSON.stringify(data)
+const hostedRequest=(config,data)=>app.fetch(new Request(worker+'/api/checkout',{
+  method:'POST',headers:{origin:worker,'content-type':'application/json'},body:JSON.stringify(data)
 }),config);
-test('Water at one cent is available in Sandbox only and requires the test code',async t=>{
+test('Water at one cent is available in Sandbox only and rate limited',async t=>{
   const cfg=testShop(),data=waterCart();
   const spy=t.mock.method(globalThis,'fetch',async()=>Response.json({
     payment_link:{order_id:'waterOrder',url:'https://sandbox.square.link/u/test'}}));
   assert.equal((await req('',data)).status,400);
-  assert.equal((await hostedRequest(cfg,data,'wrong')).status,403);
+  assert.equal((await hostedRequest({...cfg,TEST_SUBMISSIONS:{limit:async()=>({success:false})}},data)).status,429);
   assert.equal((await hostedRequest(cfg,{...data,subtotal:0})).status,409);
   assert.equal(spy.mock.callCount(),0);
   assert.equal((await hostedRequest(cfg,data)).status,200);
@@ -301,4 +301,18 @@ test('Live test water is opt-in and expires on both menu and server',async t=>{
     assert.equal((await (await req('/options',null,cfg)).json()).testWater,allowed);
     assert.equal((await req('',waterCart(),cfg)).status,allowed?200:400);
   }
+});
+
+test('Both anonymous Sandbox entry points are restricted to the designated host and fail closed without a limiter',async t=>{
+  const spy=t.mock.method(globalThis,'fetch',()=>{throw Error('must not contact Square')});
+  const cfg=testShop();
+  for (const path of ['/api/sandbox/pickup','/api/checkout']) {
+    for(const [host,environment,status] of [
+      [live,cfg,404],['https://other.workers.dev',cfg,404],[worker,{...cfg,TEST_SUBMISSIONS:undefined},503]
+    ]) {
+      const request=new Request(host+path,{method:'POST',headers:{origin:host,'content-type':'application/json'},body:JSON.stringify(waterCart())});
+      assert.equal((await app.fetch(request,environment)).status,status);
+    }
+  }
+  assert.equal(spy.mock.callCount(),0);
 });
