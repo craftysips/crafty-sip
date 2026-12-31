@@ -1,9 +1,21 @@
+import {DatabaseSync} from 'node:sqlite';
+import {PickupNumbers,fulfillmentStatus,businessDay} from './pickup.mjs';
+function counter(){
+  const db=new DatabaseSync(':memory:');
+  const sql={exec:(query,...args)=>db.prepare(query).all(...args)};
+  const obj=new PickupNumbers({storage:{sql,transactionSync(fn){
+    db.exec('BEGIN');
+    try{const result=fn();db.exec('COMMIT');return result;}
+    catch(e){db.exec('ROLLBACK');throw e;}
+  }}});
+  return {idFromName:id=>id,get:()=>({fetch:(url,options)=>obj.fetch(new Request(url,options))})};
+}
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import app from './square.mjs';
 const html=readFileSync(new URL('./menu.html',import.meta.url),'utf8');
-const env={SQUARE_SANDBOX_TOKEN:'fake',SQUARE_SANDBOX_LOCATION_ID:'loc',SANDBOX_TEST_CODE:'example-only',
+const env={PICKUP_NUMBERS:counter(),SQUARE_SANDBOX_TOKEN:'fake',SQUARE_SANDBOX_LOCATION_ID:'loc',SANDBOX_TEST_CODE:'example-only',
   ASSETS:{fetch:async()=>new Response(html)}};
 const origin='https://test.example';
 const item={name:'Strawberry Matcha Latte',size:1,ice:0,sugar:2,flavor:0,qty:2,note:''};
@@ -30,7 +42,7 @@ test('Scheduled order, payment failure and idempotent retry',async t=>{
     return Response.json({payment:{status:'COMPLETED',order_id:'test'}});
   });
   assert.equal((await submit()).status,502);
-  assert.deepEqual(await (await submit()).json(),{orderId:'test',paid:true});
+  const result=await (await submit()).json();assert.equal(result.orderId,'test');assert.ok(result.paid);assert.equal(result.ticket.number,101);
   assert.deepEqual(calls.slice(0,2),calls.slice(2));
   assert.equal(calls[0].url,'https://connect.squareupsandbox.com/v2/orders');
   assert.equal(calls[1].url,'https://connect.squareupsandbox.com/v2/payments');
@@ -49,7 +61,7 @@ test('ASAP lets Square calculate the pickup time from ten minutes of prep',async
       {order:{id:'now',total_money:{amount:1650,currency:'USD'}}}:
       {payment:{status:'COMPLETED',order_id:'now'}});
   });
-  assert.equal((await submit({pickup:'ASAP'})).status,200);
+  assert.equal((await submit({pickup:'ASAP',id:crypto.randomUUID()})).status,200);
   const details=calls[0].order.fulfillments[0].pickup_details;
   assert.equal(details.schedule_type,'ASAP');
   assert.equal(details.prep_time_duration,'PT10M');
@@ -98,4 +110,46 @@ test('Hosted checkout uses validated items, correct host, pickup, taxes and veri
   paid=true;
   assert.deepEqual(await status(),{paid:true,total:1733});
   assert.equal((await req('/status',{id:crypto.randomUUID(),orderId})).status,404);
+});
+
+test('One sequence per ET pickup date including concurrent orders and retries',async()=>{
+  const instance=counter().get();
+  const call=(id,at)=>instance.fetch('https://test.local/',{method:'POST',body:JSON.stringify({id,at})}).then(r=>r.json());
+  const t=Date.parse('2099-01-01T04:59:59Z');
+  const results=await Promise.all(Array.from({length:60},(_,i)=>call(i.toString(),t)));
+  assert.equal(new Set(results.map(row=>row.number)).size,60);
+  assert.equal(results[0].number,101);
+  assert.equal(results[59].number,160);
+  assert.equal(results[0].day,'2098-12-31');
+  assert.equal((await call('next',t+1000)).number,101);
+  assert.deepEqual((await call('0',t)),results[0]);
+  assert.equal((await call('next2',t+1000)).number,102);
+  assert.equal(businessDay(Date.parse('2026-07-01T03:59:59Z')),'2026-06-30');
+  assert.equal(businessDay(Date.parse('2026-07-01T04:00:00Z')),'2026-07-01');
+});
+test('Only matched receipts can see fulfillment status, no customer data returned',async t=>{
+  const config={...env,PICKUP_NUMBERS:counter()};
+  const orderId='realisticOrder123';
+  let phase='PROPOSED';
+  const spy=t.mock.method(globalThis,'fetch',async(url,init)=>{
+    if(init.method==='POST')return Response.json(url.endsWith('/orders')?
+      {order:{id:orderId,total_money:{amount:1650,currency:'USD'}}}:
+      {payment:{status:'COMPLETED',order_id:orderId}});
+    return Response.json({order:{id:url.split('/').pop(),reference_id:url.endsWith(orderId)?cart.id:'other',
+      location_id:'loc',fulfillments:[{type:'PICKUP',state:phase,recipient:{display_name:'private'}}]}});
+  });
+  const {ticket}=await (await submit({},config)).json();
+  const sent=JSON.parse(spy.mock.calls[0].arguments[1].body).order;
+  assert.match(sent.fulfillments[0].pickup_details.recipient.display_name,/^#101 /);
+  assert.match(sent.line_items[0].note,/^#101 /);
+  const get=(tracking,oid=orderId)=>app.fetch(new Request(origin+'/api/pickup/status',{
+    method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({tracking,orderId:oid})}),config);
+  assert.equal((await get(crypto.randomUUID())).status,404);
+  assert.equal((await get(ticket.tracking,'otherOrder123')).status,404);
+  for(const [key,status] of Object.entries({PROPOSED:'received',RESERVED:'preparing',PREPARED:'ready',
+    COMPLETED:'completed',CANCELED:'canceled',FAILED:'failed'})){
+    phase=key;
+    assert.deepEqual(await (await get(ticket.tracking)).json(),{status});
+  }
+  assert.equal(fulfillmentStatus({state:'OPEN'}),null);
 });

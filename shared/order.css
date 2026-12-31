@@ -49,3 +49,15 @@ html:has(.order[open]){overflow:hidden}
 }
 .order #test-code{box-sizing:border-box;width:100%;border:1px solid #bbc9b8;padding:10px;border-radius:10px;font:inherit}.order #test-code:focus-visible{outline:3px solid #226297}
 .order .pickup-name{box-sizing:border-box;width:100%;border:1px solid #bbc9b8;padding:10px;border-radius:10px;font:inherit;margin-bottom:12px}.order .pickup-name:focus-visible{outline:3px solid #226297}
+
+.order .pickup-ticket{text-align:center;padding:18px 14px 8px;margin:10px 0 16px;background:#edf2e8;color:#234a34;border-radius:18px}
+.order .pickup-ticket p{margin:4px 0}
+.order .pickup-no{display:block;font:700 clamp(52px,14vw,70px)/1.12 Fraunces,Georgia,serif;letter-spacing:-.04em;margin-bottom:10px}
+.order .pickup-status{display:inline-flex;align-items:center;gap:7px;font-size:18px}
+.order .pickup-status:before{content:"";width:10px;height:10px;border-radius:50%;background:#ab7612}
+.order [data-stage="preparing"] .pickup-status:before{background:#c26324}
+.order [data-stage="ready"] .pickup-status{color:#fff;background:#235b38;padding:6px 14px;border-radius:20px}
+.order [data-stage="ready"] .pickup-status:before{background:#c9ecb6}
+.order :is([data-stage="completed"],[data-stage="canceled"],[data-stage="failed"]) .pickup-status:before{background:#68756a}
+.order .pickup-ticket .pickup-when{margin-top:14px;font-weight:600;font-size:15px}
+.order .pickup-sync{display:flex;align-items:center;justify-content:center;gap:14px;font-size:14px;flex-wrap:wrap}

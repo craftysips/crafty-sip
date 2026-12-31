@@ -9,5 +9,21 @@
   },
   "build": {
     "command": "mkdir -p dist && cp -R ../index.html ../menu.html ../b ../c ../d ../shared dist/ && printf '/*\\n  X-Robots-Tag: noindex, nofollow\\n' > dist/_headers"
-  }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PICKUP_NUMBERS",
+        "class_name": "PickupNumbers"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "pickup-v1",
+      "new_sqlite_classes": [
+        "PickupNumbers"
+      ]
+    }
+  ]
 }

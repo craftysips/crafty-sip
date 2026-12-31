@@ -1,3 +1,4 @@
+import {reserve} from './pickup.mjs';
 // Live checkout never uses test credentials or a simulated card.
 const json=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error=(status,message)=>json(status,{error:message});
@@ -84,9 +85,10 @@ export async function checkout(req,env,lines) {
       taxes.set(uid,{uid,name:'Sales tax',scope:'LINE_ITEM',type:'ADDITIVE',percentage:String(rate)});
       item.applied_taxes=[{tax_uid:uid}];
     }
+    const ticket=await reserve(env,cfg.location,id,pickup,line_items);
     const order={location_id:cfg.location,reference_id:id,line_items,taxes:[...taxes.values()],
       fulfillments:[{type:'PICKUP',state:'PROPOSED',pickup_details:{
-        recipient:{display_name:name.trim()},prep_time_duration:'PT10M',
+        recipient:{display_name:'#'+ticket.number+' '+name.trim()},prep_time_duration:'PT10M',
         ...(asap?{schedule_type:'ASAP'}:{schedule_type:'SCHEDULED',pickup_at:new Date(pickup).toISOString()})
       }}]};
     const {payment_link:link}=await square(cfg,'online-checkout/payment-links',{
@@ -94,6 +96,6 @@ export async function checkout(req,env,lines) {
     });
     const target=new URL(link.url);
     if(!link.order_id||target.protocol!=='https:'||target.hostname!==(cfg.live?'square.link':'sandbox.square.link'))throw Error('Invalid link');
-    return json(200,{url:target.href,orderId:link.order_id});
+    return json(200,{url:target.href,orderId:link.order_id,ticket});
   } catch{return error(502,'Square could not confirm the request. Please check your order before trying again.');}
 }

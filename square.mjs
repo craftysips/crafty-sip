@@ -1,3 +1,5 @@
+import {reserve,track} from './pickup.mjs';
+export {PickupNumbers} from './pickup.mjs';
 import {checkout} from "./checkout.mjs";
 const reply = (status, data) => Response.json(data, {status, headers:{'Cache-Control':'no-store'}});
 const fail = (status, error) => reply(status,{error});
@@ -35,6 +37,7 @@ function lines(html, items) {
 export default {
  async fetch(req,env) {
   const url = new URL(req.url);
+  if(url.pathname==='/api/pickup/status')return track(req,env);
   if (url.pathname.startsWith("/api/checkout")) return checkout(req,env,lines);
   if (url.pathname!=='/api/sandbox/pickup') return env.ASSETS.fetch(req);
   if (env.CHECKOUT_MODE==='live' || ['thecraftysip.com','www.thecraftysip.com'].includes(url.hostname)) return fail(404,'Not found.');
@@ -60,6 +63,9 @@ export default {
   } catch { return fail(400,'Check your items and refresh the menu.'); }
   const total=line_items.reduce((s,i)=>s+i.quantity*i.base_price_money.amount,0);
   if (subtotal!==total) return fail(409,'Menu prices changed. Reload the menu.');
+  let ticket;
+  try {ticket=await reserve(env,location_id,id,pickup,line_items);}
+  catch {return fail(503,'Could not reserve a pickup number. Please try again.');}
   let diagnostic='Square Sandbox';
   async function square(path,payload) {
     diagnostic='Square '+path+' request setup';
@@ -94,7 +100,7 @@ export default {
     const {order}=await square('orders',{idempotency_key:id,order:{
       location_id,line_items,reference_id:id,
       fulfillments:[{type:'PICKUP',state:'PROPOSED',pickup_details:{
-        recipient:{display_name:'Crafty Sip Test'},prep_time_duration:'PT10M',
+        recipient:{display_name:'#'+ticket.number+' Crafty Sip Test'},prep_time_duration:'PT10M',
         ...(pickup==='ASAP'?{schedule_type:'ASAP'}:{schedule_type:'SCHEDULED',pickup_at:new Date(pickup).toISOString()})
       }}]
     }});
@@ -103,7 +109,7 @@ export default {
     const {payment}=await square('payments',{idempotency_key:'pay-'+id,location_id,
       source_id:'cnon:card-nonce-ok',order_id:orderId,amount_money:money(total),autocomplete:true});
     if (payment?.status!=='COMPLETED' || payment.order_id!==orderId) throw Error('payment');
-    return reply(200,{orderId,paid:true});
+    return reply(200,{orderId,paid:true,ticket});
   } catch {
     return fail(502,(orderId?'Order '+orderId+'. ':'')+diagnostic+'. Check Sandbox Orders before retrying.');
   }
