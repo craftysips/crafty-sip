@@ -1,3 +1,4 @@
+import {fetchSquare} from './throttle.mjs';
 // Only the Workers binding can call this class. One counter ledger per Square location.
 const eastern = new Intl.DateTimeFormat('sv-SE', {
   timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit'
@@ -85,7 +86,7 @@ export async function track(req,env) {
     const record=await ledger(env,location,{tracking});
     if(!record)return send(404);
     const base=live?'https://connect.squareup.com':'https://connect.squareupsandbox.com';
-    const res=await fetch(base+'/v2/orders/'+orderId,{
+    const res=await fetchSquare(base+'/v2/orders/'+orderId,{
       redirect:'manual',headers:{Authorization:'Bearer '+token,'Square-Version':'2025-10-16'}
     });
     if(!res.ok)return send(502);

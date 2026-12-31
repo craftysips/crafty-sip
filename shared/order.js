@@ -43,6 +43,15 @@
       if(response.ok)hosted=await response.json();
     }catch{}
   }
+  // Append after the normal products to preserve existing local cart indices.
+  if (sandbox || hosted?.testWater) {
+    const node=el('div','item test-water');
+    const name=el('div','name','Water');
+    name.append(el('span','cn','水 · Test only'));
+    node.append(name,el('div','price one',money(1)));
+    $('.brand-header').after(node);
+    products.push({node,name:'Water',prices:[1]});
+  }
   let busy=false;
   const key = hosted ? 'crafty-sip.checkout.'+(hosted.live?'live':'test') : sandbox ? 'crafty-sip.square.test.v1' : 'crafty-sip.sage.demo.v1';
   let state = {cart:[],orders:[]};
@@ -50,6 +59,8 @@
     const saved = JSON.parse(localStorage.getItem(key));
     if (Array.isArray(saved?.cart) && Array.isArray(saved?.orders)) state = saved;
   } catch {}
+  // A test item may have expired since the customer last loaded this cart.
+  state.cart=state.cart.filter(item=>products[item.id] && (!item.testWater || products[item.id].name==='Water'));
   let cart = state.cart;
   const table = new URLSearchParams(location.search).get('table');
   let service = !hosted && !sandbox && /^(?:[1-9]|10|11)$/.test(table) ? 'Table '+table : 'Pickup';
@@ -88,7 +99,7 @@
     const n = cart.reduce((a,i)=>a+i.qty,0);
     bar.hidden = !n;
     bar.replaceChildren(el('span','','View cart ('+n+')'),amount(sum(cart)));
-    info.replaceChildren(el('span','',hosted?.live?'Order for pickup':sandbox||hosted?'Square Sandbox · Pickup':service+' · Demo only'),button('Cart ('+n+')','order-link',viewCart));
+    info.replaceChildren(el('span','',hosted?.live?'Order for pickup':hosted?'Square Sandbox · Hosted checkout':sandbox?'Square Sandbox · Pickup':service+' · Demo only'),button('Cart ('+n+')','order-link',viewCart));
     if (hosted && state.checkout) info.append(button('Check payment','order-link',checkPayment));
     if (state.orders.length) info.append(button('My orders','order-link',historyView));
     if (temporary) info.append('Storage unavailable. This tab only.');
@@ -116,6 +127,7 @@
     const product = products[id];
     const edit = index !== -1;
     const item = edit ? {...cart[index]} : {id,size:0,ice:0,sugar:0,flavor:0,qty:1,note:''};
+    if(product.name==='Water')item.testWater=true;
     const panel = open(product.name);
     const total = amount(cost(item)*item.qty);
     const recalc = () => total.textContent = money(cost(item)*item.qty);
@@ -245,7 +257,7 @@
     status.setAttribute('role','status');
     const send=button(hosted.live?'Continue to Square':'Test Square checkout','primary solo',async()=>{
       if (!name.value.trim()) {name.focus();status.textContent='Enter a name for pickup.';return;}
-      if(!hosted.live&&!code.value){code.focus();return;}
+      if(!hosted.live&&!code.value){status.textContent='Enter your private test code.';code.focus();return;}
       const pickup=radios[0].checked?'ASAP':Number(time.value);
       const payload={pickup,subtotal:sum(cart),name:name.value.trim(),items:cart.map(i=>({...i,name:products[i.id].name}))};
       const signature=JSON.stringify(payload);

@@ -153,3 +153,152 @@ test('Only matched receipts can see fulfillment status, no customer data returne
   }
   assert.equal(fulfillmentStatus({state:'OPEN'}),null);
 });
+
+const worker='https://crafty-sip-sandbox.craftysips2027.workers.dev';
+const testShop=()=>({...env,PICKUP_NUMBERS:counter(),CHECKOUT_MODE:'hosted-test',
+  PICKUP_HOURS_ET:shop.PICKUP_HOURS_ET,PICKUP_TAX_PERCENT:'{"default":0}'});
+const water={...item,name:'Water',qty:1,size:0,sugar:0};
+const waterCart=()=>({id:crypto.randomUUID(),pickup:'ASAP',items:[water],name:'Test',subtotal:1});
+const hostedRequest=(config,data,code=env.SANDBOX_TEST_CODE)=>app.fetch(new Request(worker+'/api/checkout',{
+  method:'POST',headers:{origin:worker,'content-type':'application/json','x-test-code':code},body:JSON.stringify(data)
+}),config);
+test('Water at one cent is available in Sandbox only and requires the test code',async t=>{
+  const cfg=testShop(),data=waterCart();
+  const spy=t.mock.method(globalThis,'fetch',async()=>Response.json({
+    payment_link:{order_id:'waterOrder',url:'https://sandbox.square.link/u/test'}}));
+  assert.equal((await req('',data)).status,400);
+  assert.equal((await hostedRequest(cfg,data,'wrong')).status,403);
+  assert.equal((await hostedRequest(cfg,{...data,subtotal:0})).status,409);
+  assert.equal(spy.mock.callCount(),0);
+  assert.equal((await hostedRequest(cfg,data)).status,200);
+  const body=JSON.parse(spy.mock.calls[0].arguments[1].body);
+  assert.equal(body.order.line_items[0].base_price_money.amount,1);
+  assert.equal(body.checkout_options.redirect_url,worker+'/menu?checkout=return');
+  assert.equal(body.order.taxes.length,0);
+});
+test('20 parallel sandbox orders stay paired with their own payment, ticket and tracking key',async t=>{
+  const cfg=testShop(),ids=new Map(),pays=new Set();
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const body=JSON.parse(init.body);
+    if(url.endsWith('/orders')){
+      const ref=body.order.reference_id;
+      ids.set(ref,body.order.line_items[0].note);
+      await new Promise(resolve=>setImmediate(resolve));
+      return Response.json({order:{id:ref,total_money:{amount:1,currency:'USD'}}});
+    }
+    pays.add(body.order_id);
+    return Response.json({payment:{status:'COMPLETED',order_id:body.order_id}});
+  });
+  const batch=Array.from({length:20},waterCart);
+  const results=await Promise.all(batch.map(data=>submit(data,cfg).then(r=>r.json())));
+  assert.equal(ids.size,20);
+  assert.equal(pays.size,20);
+  assert.equal(new Set(results.map(o=>o.ticket.number)).size,20);
+  assert.equal(new Set(results.map(o=>o.ticket.tracking)).size,20);
+  results.forEach((o,i)=>{
+    assert.equal(o.orderId,batch[i].id);
+    assert.ok(o.paid && pays.has(o.orderId));
+    assert.equal(ids.get(o.orderId),'#'+o.ticket.number);
+  });
+});
+test('20 parallel hosted checkout submissions repeated twice reuse the same keys and tickets per cart',async t=>{
+  const cfg=testShop(),batch=Array.from({length:20},waterCart),keys=new Map();
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const {idempotency_key:key,order}=JSON.parse(init.body);
+    assert.equal(key,order.reference_id);
+    if(keys.has(key))assert.deepEqual(keys.get(key),order);
+    keys.set(key,order);
+    return Response.json({payment_link:{order_id:key,url:'https://sandbox.square.link/u/'+key}});
+  });
+  const results=await Promise.all([...batch,...batch].map(data=>hostedRequest(cfg,data).then(r=>r.json())));
+  assert.equal(keys.size,20);
+  assert.equal(new Set(results.map(o=>o.ticket.number)).size,20);
+  batch.forEach((data,i)=>{
+    assert.equal(results[i].orderId,data.id);
+    assert.deepEqual(results[i],results[i+20]);
+  });
+});
+test('Timeout, rate limit, wrong link host, then retry with the original key',async t=>{
+  const cfg=testShop(),data=waterCart(),keys=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    keys.push(JSON.parse(init.body).idempotency_key);
+    if(keys.length===1)throw new DOMException('timeout','TimeoutError');
+    if(keys.length===2)return new Response(null,{status:429,headers:{'Retry-After':'60'}});
+    return Response.json({payment_link:{order_id:'testWater',url:keys.length===3?'https://square.link/u/test':'https://sandbox.square.link/u/test'}});
+  });
+  for(const status of [502,502,502,200])assert.equal((await hostedRequest(cfg,data)).status,status);
+  assert.deepEqual(keys,[data.id,data.id,data.id,data.id]);
+});
+test('Declined, failed, canceled, pending, refunded and mismatched payments never produce paid receipts',async t=>{
+  const cfg=testShop(),id=crypto.randomUUID(),orderId='testOrder456';
+  const base={status:'COMPLETED',order_id:orderId,location_id:'loc',amount_money:{amount:1,currency:'USD'}};
+  let payment;
+  t.mock.method(globalThis,'fetch',async url=>Response.json(url.endsWith('orders/'+orderId)?
+    {order:{id:orderId,reference_id:id,location_id:'loc',tenders:[{payment_id:'test'}],total_money:base.amount_money}}:{payment}));
+  for(const patch of [{status:'FAILED'},{status:'CANCELED'},{status:'PENDING'},{status:'APPROVED'},
+      {refunded_money:{amount:1}},{order_id:'different'},{location_id:'different'},
+      {amount_money:{amount:2,currency:'USD'}},{amount_money:{amount:1,currency:'CAD'}}]){
+    payment={...base,...patch};
+    assert.deepEqual(await (await req('/status',{id,orderId},cfg,worker)).json(),{paid:false});
+  }
+});
+test('Reject late ASAP pickup and closed holiday in Eastern time',async t=>{
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-31T23:55:00-05:00'));
+  const cfg={...testShop(),PICKUP_HOURS_ET:'{"Thu":[600,1440],"Fri":[600,1440],"2027-01-01":[]}'};
+  const opts=await (await req('/options',null,cfg,worker)).json();
+  assert.equal(opts.asap,false);
+  assert.ok(opts.slots.every(at=>businessDay(at)!=='2027-01-01'));
+  assert.equal((await hostedRequest(cfg,waterCart())).status,400);
+  assert.equal((await hostedRequest(cfg,{...waterCart(),pickup:Date.parse('2027-01-01T12:00:00-05:00')})).status,400);
+});
+
+test('Sandbox provider rejections never return a successful order or ticket',async t=>{
+  const cfg=testShop();
+  let failure;
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const data=JSON.parse(init.body);
+    if (url.endsWith('/orders'))return Response.json({order:{id:'declinedTest',total_money:{amount:1,currency:'USD'}}});
+    const errors={
+      'cnon:card-nonce-declined':'CARD_DECLINED',
+      'cnon:card-nonce-rejected-cvv':'CVV_FAILURE',
+      'cnon:gift-card-nonce-insufficient-funds':'INSUFFICIENT_FUNDS'
+    };
+    failure=errors[data.source_id];
+    return Response.json({errors:[{code:failure}]},{status:400});
+  });
+  for(const [scenario,expected] of Object.entries({declined:'CARD_DECLINED',cvv:'CVV_FAILURE',funds:'INSUFFICIENT_FUNDS'})){
+    const res=await submit({...waterCart(),scenario},cfg);
+    const data=await res.json();
+    assert.equal(res.status,502);
+    assert.equal(failure,expected);
+    assert.ok(data.error.includes(expected));
+    assert.ok(!data.paid && !data.ticket);
+  }
+});
+
+import {fetchSquare} from './throttle.mjs';
+test('Retry 429 with backoff, same POST body and key, and stop on declines or long wait',async t=>{
+  const init={method:'POST',body:JSON.stringify({idempotency_key:crypto.randomUUID()})};
+  const waits=[],codes=[429,429,200,400,429];
+  const mock=t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(options.body,init.body);
+    const status=codes.shift();
+    return new Response('{}',{status,headers:{'Retry-After':codes.length?'1':'60'}});
+  });
+  const send=()=>fetchSquare('https://connect.squareupsandbox.com/v2/orders',init,ms=>waits.push(ms));
+  assert.equal((await send()).status,200);
+  assert.equal(waits.length,2);
+  assert.ok(waits.every(x=>x>=1000));
+  assert.equal((await send()).status,400);
+  assert.equal((await send()).status,429);
+  assert.equal(mock.mock.callCount(),5);
+});
+test('Live test water is opt-in and expires on both menu and server',async t=>{
+  const enabled={...shop,TEST_WATER_UNTIL_UTC:new Date(Date.now()+60000).toISOString()};
+  const expired={...shop,TEST_WATER_UNTIL_UTC:new Date(Date.now()-60000).toISOString()};
+  t.mock.method(globalThis,'fetch',async()=>Response.json({payment_link:{order_id:'testWater',url:'https://square.link/u/test'}}));
+  for(const [cfg,allowed] of [[shop,false],[expired,false],[enabled,true]]){
+    assert.equal((await (await req('/options',null,cfg)).json()).testWater,allowed);
+    assert.equal((await req('',waterCart(),cfg)).status,allowed?200:400);
+  }
+});

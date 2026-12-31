@@ -1,3 +1,4 @@
+import {fetchSquare} from './throttle.mjs';
 import {reserve,track} from './pickup.mjs';
 export {PickupNumbers} from './pickup.mjs';
 import {checkout} from "./checkout.mjs";
@@ -9,7 +10,7 @@ const pick = (list, n) => {
   return list[n];
 };
 
-function lines(html, items) {
+function lines(html, items, testWater=false) {
   // Read only the deployed menu, excluding price-like text in descriptions.
   const catalog = new Map();
   for (const row of html.split('<div class="item').slice(1)) {
@@ -17,6 +18,7 @@ function lines(html, items) {
     const price = row.match(/<div class="price[^"]*">([\s\S]*?)<\/div>/)?.[1];
     if (name && price) catalog.set(name,Array.from(price.matchAll(/\$(\d+)\.(\d\d)/g),m=>Number(m[1]+m[2])));
   }
+  if (testWater) catalog.set('Water',[1]);
   if (!Array.isArray(items) || !items.length || items.length>50) throw Error('cart');
   return items.map(({name,qty,size,ice,sugar,flavor,note})=>{
     const prices = catalog.get(name);
@@ -52,6 +54,11 @@ export default {
   if (Number(req.headers.get('content-length'))>32768) return fail(413,'Cart too large.');
   const body=await req.json().catch(()=>null);
   const {id,pickup,items,subtotal}=body||{};
+  // Only synthetic inputs on Square's isolated Sandbox API.
+  const scenario=body?.scenario;
+  const source=scenario==='declined'?'cnon:card-nonce-declined':
+    scenario==='cvv'?'cnon:card-nonce-rejected-cvv':
+    scenario==='funds'?'cnon:gift-card-nonce-insufficient-funds':'cnon:card-nonce-ok';
   if (typeof id!=='string' || !/^[a-f0-9-]{36}$/.test(id) ||
       !(pickup==='ASAP' || (Number.isSafeInteger(pickup) && pickup>=Date.now()+600000 && pickup<=Date.now()+7*86400000)))
     return fail(400,'Select a pickup time within the next seven days.');
@@ -59,7 +66,7 @@ export default {
   try {
     const asset=await env.ASSETS.fetch(new URL('/menu',url));
     if (!asset.ok) return fail(503,'Menu unavailable.');
-    line_items=lines(await asset.text(),items);
+    line_items=lines(await asset.text(),items,true);
   } catch { return fail(400,'Check your items and refresh the menu.'); }
   const total=line_items.reduce((s,i)=>s+i.quantity*i.base_price_money.amount,0);
   if (subtotal!==total) return fail(409,'Menu prices changed. Reload the menu.');
@@ -80,7 +87,7 @@ export default {
         body:JSON.stringify(payload)
       };
       diagnostic='Square '+path+' connection failed';
-      res=await fetch('https://connect.squareupsandbox.com/v2/'+path,init);
+      res=await fetchSquare('https://connect.squareupsandbox.com/v2/'+path,init);
       diagnostic='Square '+path+' HTTP '+res.status;
       data=await res.json();
     } catch (err) {
@@ -107,7 +114,7 @@ export default {
     orderId=order.id;
     if (!orderId || order.total_money?.amount!==total || order.total_money.currency!=='USD') throw Error('order');
     const {payment}=await square('payments',{idempotency_key:'pay-'+id,location_id,
-      source_id:'cnon:card-nonce-ok',order_id:orderId,amount_money:money(total),autocomplete:true});
+      source_id:source,order_id:orderId,amount_money:money(total),autocomplete:true});
     if (payment?.status!=='COMPLETED' || payment.order_id!==orderId) throw Error('payment');
     return reply(200,{orderId,paid:true,ticket});
   } catch {

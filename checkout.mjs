@@ -1,3 +1,4 @@
+import {fetchSquare} from './throttle.mjs';
 import {reserve} from './pickup.mjs';
 // Live checkout never uses test credentials or a simulated card.
 const json=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -31,22 +32,29 @@ function config(env,url) {
 }
 async function square(cfg,path,body) {
   const base=cfg.live?'https://connect.squareup.com':'https://connect.squareupsandbox.com';
-  const response=await fetch(base+'/v2/'+path,{
+  const response=await fetchSquare(base+'/v2/'+path,{
     method:body?'POST':'GET',redirect:'manual',
     headers:{Authorization:'Bearer '+cfg.token,'Content-Type':'application/json','Square-Version':'2025-10-16'},
     body:body?JSON.stringify(body):undefined
   });
-  if(!response.ok)throw Error('Square unavailable');
+  if(!response.ok){
+    const code=(await response.json().catch(()=>null))?.errors?.[0]?.code;
+    const failure=Error('Square unavailable');
+    if(typeof code==='string' && /^[A-Z_]{2,60}$/.test(code))failure.squareCode=code;
+    throw failure;
+  }
   return response.json();
 }
 export async function checkout(req,env,lines) {
   const url=new URL(req.url),cfg=config(env,url),now=Date.now();
   if(!cfg||url.protocol!=='https:')return error(503,'Online checkout is closed.');
+  // A future live penny test requires an explicit, expiring store setting.
+  const testWater=!cfg.live || now<Date.parse(env.TEST_WATER_UNTIL_UTC||'');
   if(url.pathname==='/api/checkout/options'&&req.method==='GET'){
     const slots=[];
     for(let at=Math.ceil((now+15*minute)/(15*minute))*15*minute;at<now+7*86400000;at+=15*minute)
       if(validSlot(cfg.hours,at))slots.push(at);
-    return json(200,{live:cfg.live,asap:validSlot(cfg.hours,now+10*minute),slots});
+    return json(200,{live:cfg.live,testWater,asap:validSlot(cfg.hours,now+10*minute),slots});
   }
   if(req.method!=='POST'||req.headers.get('origin')!==url.origin||req.headers.get('content-type')!=='application/json')
     return error(403,'Invalid request.');
@@ -74,7 +82,7 @@ export async function checkout(req,env,lines) {
        !validSlot(cfg.hours,asap?now+10*minute:pickup))return error(400,'Choose another pickup time.');
     const menu=await env.ASSETS.fetch(new URL('/menu',url));
     let line_items;
-    try {line_items=lines(await menu.text(),items);}catch{return error(400,'Review your cart.');}
+    try {line_items=lines(await menu.text(),items,testWater);}catch{return error(400,'Review your cart.');}
     if(line_items.reduce((a,i)=>a+i.quantity*i.base_price_money.amount,0)!==subtotal)return error(409,'Reload menu to update prices.');
     const taxes=new Map();
     for(const item of line_items){
@@ -97,5 +105,7 @@ export async function checkout(req,env,lines) {
     const target=new URL(link.url);
     if(!link.order_id||target.protocol!=='https:'||target.hostname!==(cfg.live?'square.link':'sandbox.square.link'))throw Error('Invalid link');
     return json(200,{url:target.href,orderId:link.order_id,ticket});
-  } catch{return error(502,'Square could not confirm the request. Please check your order before trying again.');}
+  } catch(err){
+    if(!cfg.live && err.squareCode)return error(502,'Square Sandbox: '+err.squareCode);
+    return error(502,'Square could not confirm the request. Please check your order before trying again.');}
 }
