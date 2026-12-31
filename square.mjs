@@ -38,9 +38,12 @@ export default {
   if (url.pathname!=='/api/sandbox/pickup') return env.ASSETS.fetch(req);
   if (req.method!=='POST' || req.headers.get('origin')!==url.origin ||
       req.headers.get('content-type')!=='application/json') return fail(403,'Invalid request.');
-  const {SQUARE_SANDBOX_TOKEN:token,SQUARE_SANDBOX_LOCATION_ID:location_id,SANDBOX_TEST_CODE:code}=env;
+  const {SQUARE_SANDBOX_TOKEN:rawToken,SQUARE_SANDBOX_LOCATION_ID:rawLocation,SANDBOX_TEST_CODE:code}=env;
+  const token=rawToken?.replace(/\s/g,'');
+  const location_id=rawLocation?.trim();
   if (!token || !location_id || !code || code.length<12) return fail(503,'Square Sandbox is not configured yet.');
   if (req.headers.get('x-test-code')!==code) return fail(403,'Check the private test code.');
+  if (!/^[\x21-\x7e]+$/.test(token)) return fail(503,'Check the Sandbox token for invalid characters.');
   if (Number(req.headers.get('content-length'))>32768) return fail(413,'Cart too large.');
   const body=await req.json().catch(()=>null);
   const {id,pickup,items,subtotal}=body||{};
@@ -57,14 +60,25 @@ export default {
   if (subtotal!==total) return fail(409,'Menu prices changed. Reload the menu.');
   let diagnostic='Square Sandbox';
   async function square(path,payload) {
-    diagnostic='Square '+path+' connection failed';
-    const res=await fetch('https://connect.squareupsandbox.com/v2/'+path,{
-      method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
-      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Square-Version':'2025-10-16'},
-      body:JSON.stringify(payload)
-    });
-    diagnostic='Square '+path+' HTTP '+res.status;
-    const data=await res.json();
+    diagnostic='Square '+path+' request setup';
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),12000);
+    let res,data;
+    try {
+      const headers=new Headers({Authorization:'Bearer '+token,'Content-Type':'application/json','Square-Version':'2025-10-16'});
+      const init={
+        method:'POST',redirect:'manual',signal:controller.signal,
+        headers,
+        body:JSON.stringify(payload)
+      };
+      diagnostic='Square '+path+' connection failed';
+      res=await fetch('https://connect.squareupsandbox.com/v2/'+path,init);
+      diagnostic='Square '+path+' HTTP '+res.status;
+      data=await res.json();
+    } catch (err) {
+      diagnostic+=controller.signal.aborted?' (timeout)':err instanceof TypeError?' (request type)': ' (network or response)';
+      throw err;
+    } finally {clearTimeout(timer);}
     if (!res.ok) {
       const issue=data.errors?.[0];
       if (/^[A-Z_]{2,64}$/.test(issue?.code||'')) diagnostic+=' '+issue.code;
