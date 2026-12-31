@@ -1,0 +1,44 @@
+{
+  "name": "crafty-sip-sandbox",
+  "main": "../square.mjs",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./dist"
+  },
+  "build": {
+    "command": "mkdir -p dist && cp -R ../index.html ../menu.html ../b ../c ../d ../shared dist/ && printf '/*\\n  X-Robots-Tag: noindex, nofollow\\n' > dist/_headers"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PICKUP_NUMBERS",
+        "class_name": "PickupNumbers"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "pickup-v1",
+      "new_sqlite_classes": [
+        "PickupNumbers"
+      ]
+    }
+  ],
+  "vars": {
+    "CHECKOUT_MODE": "hosted-test",
+    "PICKUP_HOURS_ET": "{\"Mon\":[0,1440],\"Tue\":[0,1440],\"Wed\":[0,1440],\"Thu\":[0,1440],\"Fri\":[0,1440],\"Sat\":[0,1440],\"Sun\":[0,1440]}",
+    "PICKUP_TAX_PERCENT": "{\"default\":0}"
+  },
+  "ratelimits": [
+    {
+      "name": "TEST_SUBMISSIONS",
+      "namespace_id": "312713",
+      "simple": {
+        "limit": 12,
+        "period": 60
+      }
+    }
+  ]
+}
