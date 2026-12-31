@@ -1,7 +1,9 @@
 {
   "name": "crafty-sip",
+  "main": "square.mjs",
   "compatibility_date": "2026-12-16",
   "assets": {
+    "binding": "ASSETS",
     "directory": "./dist"
   }
 }

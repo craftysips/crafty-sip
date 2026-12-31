@@ -1,4 +1,3 @@
-// Preview orders are local to this browser. No checkout or merchant API.
 (() => {
   if (!document.documentElement.classList.contains('sage')) return;
   const $ = s => document.querySelector(s);
@@ -36,7 +35,9 @@
     ...(products[i.id].prices.length > 1 ? [sizes[i.size],ice[i.ice],sugar[i.sugar]+' sugar'] : []),
     i.flavor ? flavors[i.flavor] : '',i.note
   ].filter(Boolean).join(' · ');
-  const key = 'crafty-sip.sage.demo.v1';
+  const sandbox = new URLSearchParams(location.search).get('sandbox')==='1';
+  let busy=false;
+  const key = sandbox ? 'crafty-sip.square.test.v1' : 'crafty-sip.sage.demo.v1';
   let state = {cart:[],orders:[]};
   try {
     const saved = JSON.parse(localStorage.getItem(key));
@@ -44,14 +45,15 @@
   } catch {}
   let cart = state.cart;
   const table = new URLSearchParams(location.search).get('table');
-  let service = /^(?:[1-9]|10|11)$/.test(table) ? 'Table '+table : 'Pickup';
+  let service = !sandbox && /^(?:[1-9]|10|11)$/.test(table) ? 'Table '+table : 'Pickup';
   const dialog = el('dialog','order');
   const info = el('div','order-info');
   $('.brand-header').after(info);
   const bar = button('','cart-bar',viewCart);
   bar.setAttribute('aria-live','polite');
   document.body.append(dialog,bar);
-  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+  dialog.onclick = event => { if (!busy && event.target === dialog) dialog.close(); };
+  dialog.oncancel = event=>{if (busy) event.preventDefault();};
   function open(title) {
     const panel = el('div','panel');
     const heading = el('h2','',title);
@@ -76,7 +78,7 @@
     const n = cart.reduce((a,i)=>a+i.qty,0);
     bar.hidden = !n;
     bar.replaceChildren(el('span','','View cart ('+n+')'),amount(sum(cart)));
-    info.replaceChildren(el('span','',service+' · Demo only'),button('Cart ('+n+')','order-link',viewCart));
+    info.replaceChildren(el('span','',sandbox?'Square Sandbox · Pickup':service+' · Demo only'),button('Cart ('+n+')','order-link',viewCart));
     if (state.orders.length) info.append(button('My orders','order-link',historyView));
     if (temporary) info.append('Storage unavailable. This tab only.');
   }
@@ -189,14 +191,76 @@
     label.htmlFor = select.id;
     ['Pickup',...Array.from({length:11},(_,i)=>'Table '+(i+1))].forEach(s=>select.add(new Option(s,s,false,s===service)));
     select.onchange = ()=>{service=select.value;refresh();};
-    panel.append(label,select,row(el('strong','','Subtotal'),subtotal),
+    if (!sandbox) panel.append(label,select);
+    panel.append(row(el('strong','','Subtotal'),subtotal),
       button('Review order','primary solo',review),button('Keep browsing','order-link',()=>dialog.close()));
+  }
+  function sandboxReview(panel,items) {
+    const time = el('select');
+    time.id = 'pickup-slot';
+    const label = el('label','label','Test pickup time · Mason, Ohio (ET)');
+    label.htmlFor = time.id;
+    const format = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',
+      weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+    const step = 15*60000;
+    const first = Math.ceil((Date.now()+step)/step)*step;
+    for(let slot=first;slot<Date.now()+7*86400000;slot+=step)
+      time.add(new Option(format.format(slot),String(slot)));
+    const code = el('input');
+    code.id='test-code';
+    code.type='password';
+    code.autocomplete='off';
+    code.placeholder='Private test code';
+    const access = el('label','label','Test code');
+    access.htmlFor=code.id;
+    const status = el('p','notice','Test only. No real charge or café pickup. Use fictional notes.');
+    status.setAttribute('role','status');
+    const back = button('Back to cart','order-link',viewCart);
+    const send = button('Place Square test order','primary solo',async()=>{
+      if (!code.value) { status.textContent='Enter your private test code.'; code.focus(); return; }
+      const payload = {pickup:Number(time.value),subtotal:sum(cart),
+        items:cart.map(i=>({...i,name:products[i.id].name}))};
+      const signature=JSON.stringify(payload);
+      if (state.pending?.signature!==signature) {
+        state.pending={signature,id:crypto.randomUUID(),pickup:payload.pickup};
+        save();
+      }
+      busy=true;
+      const controls=[send,back,time,code,panel.querySelector('.close')];
+      controls.forEach(n=>n.disabled=true);
+      status.textContent='Sending test order to Square…';
+      try {
+        const response=await fetch('/api/sandbox/pickup',{method:'POST',
+          headers:{'Content-Type':'application/json','X-Test-Code':code.value},
+          body:JSON.stringify({...payload,id:state.pending.id}),signal:AbortSignal.timeout(30000)});
+        const data=await response.json();
+        if (!response.ok || !data.paid || !data.orderId) {
+          status.textContent=data.error || 'Test failed. Check Sandbox Orders.';
+          return;
+        }
+        const order={id:data.orderId,date:'Pickup '+format.format(payload.pickup),service:'Sandbox',items};
+        state.orders=[order,...state.orders].slice(0,10);
+        delete state.pending;
+        cart.length=0;
+        save();
+        receipt(order);
+      } catch {
+        status.textContent='No confirmation. Check Sandbox Orders before retrying.';
+      } finally {
+        busy=false;
+        controls.forEach(n=>n.disabled=false);
+      }
+    });
+    if (state.pending && [...time.options].some(o=>o.value===String(state.pending.pickup)))
+      time.value=String(state.pending.pickup);
+    panel.append(label,time,access,code,status,send,back);
   }
   function review() {
     const panel = open('Review order');
     const items = cart.map(i=>({name:products[i.id].name,qty:i.qty,options:details(i),total:cost(i)*i.qty}));
     panel.append(el('strong','',service));
     summary(panel,items);
+    if (sandbox) return sandboxReview(panel,items);
     panel.append(el('p','notice','Demo only. The café won’t receive this order. No payment will be taken.'),
       button('Place demo order','primary solo',event=>{
         if (!cart.length) return;
@@ -209,15 +273,15 @@
       }),button('Back to cart','order-link',viewCart));
   }
   function receipt(order) {
-    const panel = open('Demo order');
+    const panel = open(sandbox?'Square test order':'Demo order');
     panel.append(el('strong','',order.id+' · '+order.service),el('p','secondary',order.date),
-      el('p','notice',(temporary?'Available in this tab only.':'Saved on this device only.')+' The café has not received this order.'));
+      el('p','notice',sandbox?'Test payment completed. No real charge or pickup.':(temporary?'Available in this tab only.':'Saved on this device only.')+' The café has not received this order.'));
     summary(panel,order.items);
     panel.append(button('Back to menu','primary solo',()=>dialog.close()),button('My orders','order-link',historyView));
   }
   function historyView(){
     const panel = open('My orders');
-    panel.append(el('p','secondary','Last 10 demo orders on this device.'));
+    panel.append(el('p','secondary','Last 10 test orders on this device.'));
     state.orders.forEach(order=>{
       const line = el('div','line');
       line.append(button(order.id+' · '+order.service,'order-link',()=>receipt(order)),el('p','secondary',order.date));

@@ -47,3 +47,4 @@ html:has(.order[open]){overflow:hidden}
  .sage .item{gap:8px}
  .order .tools{gap:8px}
 }
+.order #test-code{box-sizing:border-box;width:100%;border:1px solid #bbc9b8;padding:10px;border-radius:10px;font:inherit}.order #test-code:focus-visible{outline:3px solid #226297}
