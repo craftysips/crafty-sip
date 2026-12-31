@@ -5,5 +5,21 @@
   "assets": {
     "binding": "ASSETS",
     "directory": "./dist"
-  }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PICKUP_NUMBERS",
+        "class_name": "PickupNumbers"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "pickup-v1",
+      "new_sqlite_classes": [
+        "PickupNumbers"
+      ]
+    }
+  ]
 }
