@@ -8,7 +8,7 @@
     "directory": "./dist"
   },
   "build": {
-    "command": "mkdir -p dist && cp -R ../index.html ../menu.html ../b ../c ../d ../shared dist/ && printf '/*\\n  X-Robots-Tag: noindex, nofollow\\n' > dist/_headers"
+    "command": "mkdir -p dist && cp -R ../index.html ../menu.html ../b ../c ../d ../shared dist/ && printf '/*\\n  X-Robots-Tag: noindex, nofollow\\n' > dist/_headers && cp qa.html dist/qa.html"
   },
   "durable_objects": {
     "bindings": [

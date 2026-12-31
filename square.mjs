@@ -53,6 +53,11 @@ export default {
   if (Number(req.headers.get('content-length'))>32768) return fail(413,'Cart too large.');
   const body=await req.json().catch(()=>null);
   const {id,pickup,items,subtotal}=body||{};
+  // Only synthetic inputs on Square's isolated Sandbox API.
+  const scenario=body?.scenario;
+  const source=scenario==='declined'?'cnon:card-nonce-declined':
+    scenario==='cvv'?'cnon:card-nonce-rejected-cvv':
+    scenario==='funds'?'cnon:gift-card-nonce-insufficient-funds':'cnon:card-nonce-ok';
   if (typeof id!=='string' || !/^[a-f0-9-]{36}$/.test(id) ||
       !(pickup==='ASAP' || (Number.isSafeInteger(pickup) && pickup>=Date.now()+600000 && pickup<=Date.now()+7*86400000)))
     return fail(400,'Select a pickup time within the next seven days.');
@@ -108,7 +113,7 @@ export default {
     orderId=order.id;
     if (!orderId || order.total_money?.amount!==total || order.total_money.currency!=='USD') throw Error('order');
     const {payment}=await square('payments',{idempotency_key:'pay-'+id,location_id,
-      source_id:'cnon:card-nonce-ok',order_id:orderId,amount_money:money(total),autocomplete:true});
+      source_id:source,order_id:orderId,amount_money:money(total),autocomplete:true});
     if (payment?.status!=='COMPLETED' || payment.order_id!==orderId) throw Error('payment');
     return reply(200,{orderId,paid:true,ticket});
   } catch {
