@@ -1,3 +1,4 @@
+import './tests/pickup-email.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {PickupNumbers,fulfillmentStatus,businessDay} from './pickup.mjs';
 function counter(){
