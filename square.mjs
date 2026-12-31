@@ -39,17 +39,29 @@ function lines(html, items, testWater=false) {
 export default {
  async fetch(req,env) {
   const url = new URL(req.url);
+  // Only this dedicated test Worker can accept anonymous Sandbox submissions.
+  const isTest=url.pathname==='/api/sandbox/pickup' ||
+    (url.pathname==='/api/checkout' && env.CHECKOUT_MODE==='hosted-test');
+  if (isTest) {
+    if(url.hostname!=='crafty-sip-sandbox.craftysips2027.workers.dev')return fail(404,'Not found.');
+    if(req.method!=='POST'||req.headers.get('origin')!==url.origin||
+       req.headers.get('content-type')!=='application/json')return fail(403,'Invalid request.');
+    if(!env.TEST_SUBMISSIONS)return fail(503,'Sandbox unavailable.');
+    const key=req.headers.get('CF-Connecting-IP')||'unknown';
+    const limit=await env.TEST_SUBMISSIONS.limit({key});
+    if(!limit.success)return fail(429,'Too many test orders. Please wait a minute.');
+  }
   if(url.pathname==='/api/pickup/status')return track(req,env);
   if (url.pathname.startsWith("/api/checkout")) return checkout(req,env,lines);
   if (url.pathname!=='/api/sandbox/pickup') return env.ASSETS.fetch(req);
   if (env.CHECKOUT_MODE==='live' || ['thecraftysip.com','www.thecraftysip.com'].includes(url.hostname)) return fail(404,'Not found.');
   if (req.method!=='POST' || req.headers.get('origin')!==url.origin ||
       req.headers.get('content-type')!=='application/json') return fail(403,'Invalid request.');
-  const {SQUARE_SANDBOX_TOKEN:rawToken,SQUARE_SANDBOX_LOCATION_ID:rawLocation,SANDBOX_TEST_CODE:code}=env;
+  const {SQUARE_SANDBOX_TOKEN:rawToken,SQUARE_SANDBOX_LOCATION_ID:rawLocation}=env;
   const token=rawToken?.replace(/\s/g,'');
   const location_id=rawLocation?.trim();
-  if (!token || !location_id || !code || code.length<12) return fail(503,'Square Sandbox is not configured yet.');
-  if (req.headers.get('x-test-code')!==code) return fail(403,'Check the private test code.');
+  if (!token || !location_id) return fail(503,'Square Sandbox is not configured yet.');
+
   if (!/^[\x21-\x7e]+$/.test(token)) return fail(503,'Check the Sandbox token for invalid characters.');
   if (Number(req.headers.get('content-length'))>32768) return fail(413,'Cart too large.');
   const body=await req.json().catch(()=>null);

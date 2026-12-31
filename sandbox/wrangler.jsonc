@@ -30,5 +30,15 @@
     "CHECKOUT_MODE": "hosted-test",
     "PICKUP_HOURS_ET": "{\"Mon\":[0,1440],\"Tue\":[0,1440],\"Wed\":[0,1440],\"Thu\":[0,1440],\"Fri\":[0,1440],\"Sat\":[0,1440],\"Sun\":[0,1440]}",
     "PICKUP_TAX_PERCENT": "{\"default\":0}"
-  }
+  },
+  "ratelimits": [
+    {
+      "name": "TEST_SUBMISSIONS",
+      "namespace_id": "312713",
+      "simple": {
+        "limit": 12,
+        "period": 60
+      }
+    }
+  ]
 }
