@@ -36,14 +36,9 @@ export async function checkout(req,env,lines) {
   if(!cfg||url.protocol!=='https:')return error(503,'Online checkout is closed.');
   const limited=cfg.live && env.CHECKOUT_MODE==='water-only';
   if(limited && url.pathname!=='/api/checkout/status'){
-    const key=req.headers.get('X-Water-Invite')||'';
-    const active=now<Date.parse(env.TEST_WATER_UNTIL_UTC||'');
-    const digest=/^[a-f0-9]{48}$/.test(key) && Array.from(new Uint8Array(
-      await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
-    ),b=>b.toString(16).padStart(2,'0')).join('');
-    if(!digest||digest!==env.WATER_INVITE_HASH||!active){
+    if(!(now<Date.parse(env.TEST_WATER_UNTIL_UTC||''))){
       if(req.method==='GET'&&url.pathname==='/api/checkout/options')
-        return json(200,{demo:true,showWater:active});
+        return json(200,{demo:true});
       return error(403,'This payment test is closed.');
     }
   }
@@ -77,6 +72,10 @@ export async function checkout(req,env,lines) {
     const asap=pickup==='ASAP';
     if((!asap&&(!Number.isSafeInteger(pickup)||pickup%900000||pickup<now+10*minute||pickup>now+7*86400000))||
        !validSlot(cfg.hours,asap?now+10*minute:pickup))return error(400,'Choose another pickup time.');
+    if(limited){
+      const result=await env.WATER_SUBMISSIONS.limit({key:req.headers.get('CF-Connecting-IP')||'unknown'});
+      if(!result.success)return error(429,'Please wait a minute before trying again.');
+    }
     const menu=await env.ASSETS.fetch(new URL('/menu',url));
     let line_items;
     try {line_items=lines(await menu.text(),items,testWater);}catch{return error(400,'Review your cart.');}

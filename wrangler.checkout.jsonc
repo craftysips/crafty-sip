@@ -27,7 +27,16 @@
     "PICKUP_EMAIL": "off",
     "PICKUP_HOURS_ET": "{\"Mon\":[660,1020],\"Tue\":[660,1020],\"Wed\":[660,1020],\"Thu\":[660,1020],\"Fri\":[660,1020],\"Sat\":[660,1020],\"Sun\":[660,1020]}",
     "PICKUP_TAX_PERCENT": "{\"Water\":0}",
-    "TEST_WATER_UNTIL_UTC": "2027-01-04T22:00:00Z",
-    "WATER_INVITE_HASH": "c40550e4c0890a543cb208256f26761ddb47bbc7d4e6e6f1b1d63a443c2ce23e"
-  }
+    "TEST_WATER_UNTIL_UTC": "2027-01-04T22:00:00Z"
+  },
+  "ratelimits": [
+    {
+      "name": "WATER_SUBMISSIONS",
+      "namespace_id": "312714",
+      "simple": {
+        "limit": 4,
+        "period": 60
+      }
+    }
+  ]
 }
