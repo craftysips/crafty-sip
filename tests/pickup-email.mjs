@@ -188,7 +188,11 @@ test('Default shop build stays static and the separate checkout config starts wi
   const shop=config('wrangler.jsonc'), checkout=config('wrangler.checkout.jsonc');
   assert.equal(shop.main,undefined);
   assert.equal(checkout.main,'square.mjs');
-  assert.equal(checkout.vars?.CHECKOUT_MODE,undefined);
+  assert.equal(checkout.vars.CHECKOUT_MODE,'off');
+  assert.equal(checkout.vars.PICKUP_EMAIL,'off');
+  assert.equal(checkout.vars.SQUARE_PRODUCTION_TOKEN,undefined);
+  assert.equal(checkout.assets.binding,'ASSETS');
+  assert.equal(checkout.durable_objects.bindings[0].name,'PICKUP_NUMBERS');
   assert.equal(checkout.vars?.RESEND_API_KEY,undefined);
   assert.equal(config('sandbox/wrangler.jsonc').vars.CHECKOUT_MODE,'hosted-test');
 });

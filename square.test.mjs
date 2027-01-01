@@ -20,7 +20,7 @@ const env={PICKUP_NUMBERS:counter(),SQUARE_SANDBOX_TOKEN:'fake',SQUARE_SANDBOX_L
   ASSETS:{fetch:async()=>new Response(html)}};
 const origin='https://crafty-sip-sandbox.craftysips2027.workers.dev';
 const item={name:'Strawberry Matcha Latte',size:1,ice:0,sugar:2,flavor:0,qty:2,note:''};
-const cart={id:crypto.randomUUID(),pickup:Date.now()+3600000,items:[item],subtotal:1650};
+const cart={name:'  小林  ',id:crypto.randomUUID(),pickup:Date.now()+3600000,items:[item],subtotal:1650};
 const submit=(changes={},config=env)=>app.fetch(new Request(origin+'/api/sandbox/pickup',{
   method:'POST',headers:{origin,'content-type':'application/json'},
   body:JSON.stringify({...cart,...changes})}),config);
@@ -49,6 +49,8 @@ test('Scheduled order, payment failure and idempotent retry',async t=>{
   assert.equal(calls[1].url,'https://connect.squareupsandbox.com/v2/payments');
   const order=calls[0].body.order;
   assert.equal(order.fulfillments[0].pickup_details.pickup_at,new Date(cart.pickup).toISOString());
+  assert.equal(order.fulfillments[0].pickup_details.recipient.display_name,'#101 小林');
+  assert.match(order.line_items[0].note,/^#101 · Pickup .*\d+:\d\d .*[ED]ST/);
   assert.equal(order.line_items[0].base_price_money.amount,825);
   assert.match(order.line_items[0].note,/50%/);
   assert.equal(calls[1].body.order_id,'test');
@@ -163,6 +165,16 @@ const waterCart=()=>({id:crypto.randomUUID(),pickup:'ASAP',items:[water],name:'T
 const hostedRequest=(config,data)=>app.fetch(new Request(worker+'/api/checkout',{
   method:'POST',headers:{origin:worker,'content-type':'application/json'},body:JSON.stringify(data)
 }),config);
+test('Both Square paths require a pickup name before contacting Square',async t=>{
+  const cfg=testShop();
+  const spy=t.mock.method(globalThis,'fetch',()=>{throw Error()});
+  for(const name of [undefined,null,42,'  ','\u200b','a\nb','x'.repeat(61)]){
+    const data={...waterCart(),name};
+    assert.equal((await hostedRequest(cfg,data)).status,400);
+    assert.equal((await submit(data,cfg)).status,400);
+  }
+  assert.equal(spy.mock.callCount(),0);
+});
 test('Water at one cent is available in Sandbox only and rate limited',async t=>{
   const cfg=testShop(),data=waterCart();
   const spy=t.mock.method(globalThis,'fetch',async()=>Response.json({
@@ -173,6 +185,8 @@ test('Water at one cent is available in Sandbox only and rate limited',async t=>
   assert.equal(spy.mock.callCount(),0);
   assert.equal((await hostedRequest(cfg,data)).status,200);
   const body=JSON.parse(spy.mock.calls[0].arguments[1].body);
+  assert.match(body.order.line_items[0].note,/^#\d+ · Pickup ASAP$/);
+  assert.match(body.order.fulfillments[0].pickup_details.recipient.display_name,/^#\d+ Test$/);
   assert.equal(body.order.line_items[0].base_price_money.amount,1);
   assert.equal(body.checkout_options.redirect_url,worker+'/menu?checkout=return');
   assert.equal(body.order.taxes.length,0);
@@ -199,7 +213,7 @@ test('20 parallel sandbox orders stay paired with their own payment, ticket and 
   results.forEach((o,i)=>{
     assert.equal(o.orderId,batch[i].id);
     assert.ok(o.paid && pays.has(o.orderId));
-    assert.equal(ids.get(o.orderId),'#'+o.ticket.number);
+    assert.equal(ids.get(o.orderId),'#'+o.ticket.number+' · Pickup ASAP');
   });
 });
 test('20 parallel hosted checkout submissions repeated twice reuse the same keys and tickets per cart',async t=>{

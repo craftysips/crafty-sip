@@ -21,5 +21,9 @@
         "PickupNumbers"
       ]
     }
-  ]
+  ],
+  "vars": {
+    "CHECKOUT_MODE": "off",
+    "PICKUP_EMAIL": "off"
+  }
 }

@@ -244,15 +244,26 @@
     panel.append(el('p','secondary','Order '+pending.orderId),button('Check again','primary solo',checkPayment),
       button('Back to cart','order-link',viewCart));
   }
-  function hostedReview(panel,items,controls) {
-    const {timing,estimate,later,radios,time,format,back}=controls;
+  function pickupNameField() {
     const name=el('input');
     name.className='pickup-name';
     name.id='pickup-name';
     name.maxLength=60;
     name.autocomplete='given-name';
-    const label=el('label','label','Name for pickup');
+    name.required=true;
+    name.placeholder='First name or nickname';
+    name.addEventListener('input',()=>name.setCustomValidity(''));
+    const label=el('label','label','Name for pickup (required)');
     label.htmlFor=name.id;
+    const validate=()=>{
+      name.setCustomValidity(/[\p{L}\p{N}]/u.test(name.value)?'':'Enter a name for pickup.');
+      return name.reportValidity();
+    };
+    return {label,name,validate};
+  }
+  function hostedReview(panel,items,controls) {
+    const {timing,estimate,later,radios,time,format,back}=controls;
+    const {label,name,validate}=pickupNameField();
     const email=el('input','pickup-name');
     email.type='email';
     email.id='pickup-email';
@@ -267,7 +278,7 @@
     const status=el('p','notice',hosted.live?'Review taxes and your final total on Square.':'Sandbox only. Use a fictional name and test card.');
     status.setAttribute('role','status');
     const send=button(hosted.live?'Continue to Square':'Test Square checkout','primary solo',async()=>{
-      if (!name.value.trim()) {name.focus();status.textContent='Enter a name for pickup.';return;}
+      if(!validate())return;
       if(hosted.pickupEmail&&!email.reportValidity())return;
       const pickup=radios[0].checked?'ASAP':Number(time.value);
       const payload={pickup,subtotal:sum(cart),name:name.value.trim(),items:cart.map(i=>({...i,name:products[i.id].name}))};
@@ -343,8 +354,10 @@
     status.setAttribute('role','status');
     const back = button('Back to cart','order-link',viewCart);
     if(hosted)return hostedReview(panel,items,{timing,estimate,later,radios,time,format,back});
+    const {label:nameLabel,name,validate}=pickupNameField();
     const send = button('Place Square test order','primary solo',async()=>{
-      const payload = {pickup:radios[0].checked?'ASAP':Number(time.value),subtotal:sum(cart),
+      if(!validate())return;
+      const payload = {name:name.value.trim(),pickup:radios[0].checked?'ASAP':Number(time.value),subtotal:sum(cart),
         items:cart.map(i=>({...i,name:products[i.id].name}))};
       const signature=JSON.stringify(payload);
       if (state.pending?.signature!==signature) {
@@ -352,7 +365,7 @@
         save();
       }
       busy=true;
-      const controls=[send,back,time,...radios,panel.querySelector('.close')];
+      const controls=[send,back,name,time,...radios,panel.querySelector('.close')];
       controls.forEach(n=>n.disabled=true);
       status.textContent='Sending test order to Square…';
       try {
@@ -382,7 +395,7 @@
       radios[1].checked=true;
       radios[1].onchange();
     }
-    panel.append(timing,estimate,later,status,send,back);
+    panel.append(timing,estimate,later,nameLabel,name,status,send,back);
   }
   function review() {
     const panel = open('Review order');
@@ -396,9 +409,10 @@
     panel.append(el('strong','',service));
     summary(panel,items);
     if (hosted || sandbox) return sandboxReview(panel,items);
-    panel.append(el('p','notice','Demo only. The café won’t receive this order. No payment will be taken.'),
+    const {label,name,validate}=pickupNameField();
+    panel.append(label,name,el('p','notice','Demo only. The café won’t receive this order. No payment will be taken.'),
       button('Place demo order','primary solo',event=>{
-        if (!cart.length) return;
+        if (!cart.length || !validate()) return;
         event.currentTarget.disabled = true;
         const order = {id:'CS-'+Date.now().toString(36).slice(-6).toUpperCase(),date:new Date().toLocaleString('en-US'),service,items};
         state.orders = [order,...state.orders].slice(0,10);

@@ -1,5 +1,5 @@
 import {fetchSquare} from './throttle.mjs';
-import {reserve,track} from './pickup.mjs';
+import {reserve,track,validPickupName} from './pickup.mjs';
 export {PickupNumbers} from './pickup.mjs';
 import {checkout} from "./checkout.mjs";
 const reply = (status, data) => Response.json(data, {status, headers:{'Cache-Control':'no-store'}});
@@ -65,7 +65,8 @@ export default {
   if (!/^[\x21-\x7e]+$/.test(token)) return fail(503,'Check the Sandbox token for invalid characters.');
   if (Number(req.headers.get('content-length'))>32768) return fail(413,'Cart too large.');
   const body=await req.json().catch(()=>null);
-  const {id,pickup,items,subtotal}=body||{};
+  const {id,pickup,items,subtotal,name}=body||{};
+  if(!validPickupName(name))return fail(400,'Enter a pickup name.');
   // Only synthetic inputs on Square's isolated Sandbox API.
   const scenario=body?.scenario;
   const source=scenario==='declined'?'cnon:card-nonce-declined':
@@ -119,7 +120,7 @@ export default {
     const {order}=await square('orders',{idempotency_key:id,order:{
       location_id,line_items,reference_id:id,
       fulfillments:[{type:'PICKUP',state:'PROPOSED',pickup_details:{
-        recipient:{display_name:'#'+ticket.number+' Crafty Sip Test'},prep_time_duration:'PT10M',
+        recipient:{display_name:'#'+ticket.number+' '+name.trim()},prep_time_duration:'PT10M',
         ...(pickup==='ASAP'?{schedule_type:'ASAP'}:{schedule_type:'SCHEDULED',pickup_at:new Date(pickup).toISOString()})
       }}]
     }});

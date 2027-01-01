@@ -1,6 +1,6 @@
 # Hosted checkout preparation
 
-The default wrangler.jsonc builds the static site. The checkout Worker uses the separate wrangler.checkout.jsonc configuration for a future release. Checkout is disabled unless all required settings exist. No custom refunds are included.
+The default wrangler.jsonc builds the static site. The shop deployment uses npx wrangler deploy --config wrangler.checkout.jsonc after building dist. Keep CHECKOUT_MODE and PICKUP_EMAIL off until release approval. Store both Square production values as Worker secrets. Checkout is disabled unless all required settings exist. No custom refunds are included.
 
 Run `node --test square.test.mjs` with Node 22.13 or newer. The suite includes pickup email tests with in-memory SQLite, mocked Square and Resend responses, and simulated alarm times. Use an isolated preview to test the hosted checkout path before release. This is separate from the fixed-card Sandbox flow at /menu?sandbox=1.
 
