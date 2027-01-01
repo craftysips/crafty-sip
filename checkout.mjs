@@ -19,7 +19,7 @@ function validSlot(hours,at) {
   return openAt(hours,at-10*minute)&&openAt(hours,at);
 }
 function config(env,url) {
-  const live=env.CHECKOUT_MODE==='live' && ['thecraftysip.com','www.thecraftysip.com'].includes(url.hostname);
+  const live=['live','water-only'].includes(env.CHECKOUT_MODE) && ['thecraftysip.com','www.thecraftysip.com'].includes(url.hostname);
   const sandbox=env.CHECKOUT_MODE==='hosted-test' && url.hostname==='crafty-sip-sandbox.craftysips2027.workers.dev';
   if(!live&&!sandbox)return;
   const token=(live?env.SQUARE_PRODUCTION_TOKEN:env.SQUARE_SANDBOX_TOKEN)?.trim();
@@ -34,13 +34,25 @@ function config(env,url) {
 export async function checkout(req,env,lines) {
   const url=new URL(req.url),cfg=config(env,url),now=Date.now();
   if(!cfg||url.protocol!=='https:')return error(503,'Online checkout is closed.');
-  // A future live penny test requires an explicit, expiring store setting.
+  const limited=cfg.live && env.CHECKOUT_MODE==='water-only';
+  if(limited && url.pathname!=='/api/checkout/status'){
+    const key=req.headers.get('X-Water-Invite')||'';
+    const active=now<Date.parse(env.TEST_WATER_UNTIL_UTC||'');
+    const digest=/^[a-f0-9]{48}$/.test(key) && Array.from(new Uint8Array(
+      await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
+    ),b=>b.toString(16).padStart(2,'0')).join('');
+    if(!digest||digest!==env.WATER_INVITE_HASH||!active){
+      if(req.method==='GET'&&url.pathname==='/api/checkout/options')
+        return json(200,{demo:true,showWater:active});
+      return error(403,'This payment test is closed.');
+    }
+  }
   const testWater=!cfg.live || now<Date.parse(env.TEST_WATER_UNTIL_UTC||'');
   if(url.pathname==='/api/checkout/options'&&req.method==='GET'){
     const slots=[];
     for(let at=Math.ceil((now+15*minute)/(15*minute))*15*minute;at<now+7*86400000;at+=15*minute)
       if(validSlot(cfg.hours,at))slots.push(at);
-    return json(200,{live:cfg.live,testWater,pickupEmail:emailEnabled(env),asap:validSlot(cfg.hours,now+10*minute),slots});
+    return json(200,{live:cfg.live,waterOnly:limited,testWater,pickupEmail:emailEnabled(env),asap:validSlot(cfg.hours,now+10*minute),slots});
   }
   if(req.method!=='POST'||req.headers.get('origin')!==url.origin||req.headers.get('content-type')!=='application/json')
     return error(403,'Invalid request.');
@@ -56,6 +68,9 @@ export async function checkout(req,env,lines) {
       return json(200,result);
     }
     if(url.pathname!=='/api/checkout')return error(404,'Unknown request.');
+    if(limited && (!Array.isArray(items)||items.length!==1||items[0]?.name!=='Water'||
+        items[0].qty!==1||subtotal!==1||items[0].note!==''||data.email))
+      return error(400,'Only one plain water is available for this payment test.');
     if(!validPickupName(name))return error(400,'Enter a pickup name.');
     const email=recipient(data.email,env);
     if(email===null)return error(400,'Check your email address or leave it blank.');
@@ -70,6 +85,7 @@ export async function checkout(req,env,lines) {
     for(const item of line_items){
       const rate=cfg.rates[item.name]??cfg.rates.default;
       if(typeof rate!=='number'||!Number.isFinite(rate)||rate<0||rate>100)return error(503,'Tax settings unavailable.');
+      if(limited && rate!==0)return error(503,'Check water tax.');
       if(rate===0)continue;
       const uid='tax-'+rate;
       taxes.set(uid,{uid,name:'Sales tax',scope:'LINE_ITEM',type:'ADDITIVE',percentage:String(rate)});

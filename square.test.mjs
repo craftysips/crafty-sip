@@ -331,3 +331,33 @@ test('Both anonymous Sandbox entry points are restricted to the designated host 
   }
   assert.equal(spy.mock.callCount(),0);
 });
+
+test('Production pilot limits, tax, hours, and expiry',async t=>{
+  const vars=JSON.parse(readFileSync(new URL('./wrangler.checkout.jsonc',import.meta.url))).vars;
+  const key='b'.repeat(48);
+  let now=Date.parse(vars.TEST_WATER_UNTIL_UTC)-86400000-9*3600000;
+  t.mock.method(Date,'now',()=>now);
+  const cfg={...shop,...vars,PICKUP_NUMBERS:counter(),WATER_INVITE_HASH:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))),b=>b.toString(16).padStart(2,'0')).join('')};
+  const send=(body,invite=key)=>app.fetch(new Request(live+'/api/checkout'+(body?'':'/options'),{
+    method:body?'POST':'GET',headers:{origin:live,'content-type':'application/json','X-Water-Invite':invite},body:JSON.stringify(body)
+  }),cfg);
+  const opts=await (await send()).json();
+  assert.equal(opts.waterOnly,true);
+  assert.equal(opts.asap,false);
+  assert.equal(new Date(opts.slots[0]).getUTCHours(),16);
+  assert.equal(new Date(opts.slots[0]).getUTCMinutes(),15);
+  assert.equal((await (await send(undefined,'')).json()).demo,true);
+  const order={...waterCart(),pickup:opts.slots[0]};
+  const spy=t.mock.method(globalThis,'fetch',async()=>Response.json({payment_link:{order_id:'waterTest',url:'https://square.link/u/mock'}}));
+  for(const bad of ['', 'a'.repeat(48)])assert.equal((await send(order,bad)).status,403);
+  for(const change of [{items:[water,item]},{items:[item]},{items:[{...water,qty:2}]},{subtotal:2},{pickup:'ASAP'},{pickup:opts.slots[0]+345*60000}])
+    assert.equal((await send({...order,...change})).status,400);
+  assert.equal(spy.mock.callCount(),0);
+  assert.equal((await send(order)).status,200);
+  const payload=JSON.parse(spy.mock.calls[0].arguments[1].body);
+  assert.equal(payload.order.line_items[0].base_price_money.amount,1);
+  assert.deepEqual(payload.order.taxes,[]);
+  now=Date.parse(vars.TEST_WATER_UNTIL_UTC);
+  assert.equal((await send(order)).status,403);
+  assert.equal(spy.mock.callCount(),1);
+});

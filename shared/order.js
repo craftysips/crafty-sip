@@ -36,24 +36,43 @@
     i.flavor ? flavors[i.flavor] : '',i.note
   ].filter(Boolean).join(' · ');
   const sandbox = !['thecraftysip.com','www.thecraftysip.com'].includes(location.hostname) && new URLSearchParams(location.search).get('sandbox')==='1';
-  let hosted=null;
+  let hosted=null,showWater=false,invite='';
+  const entry=location.hash.match(/^#water=([a-f0-9]{48})$/);
+  const returning=new URLSearchParams(location.search).get('checkout')==='return';
+  if(entry){
+    invite=entry[1];
+    history.replaceState(null,'',location.pathname+location.search);
+    try{sessionStorage.setItem('water-invite',invite);}catch{}
+  }else if(returning||new URLSearchParams(location.search).get('checkout')==='water'){
+    try{invite=sessionStorage.getItem('water-invite')||'';}catch{}
+  }
+  const inviteHeaders=invite?{'X-Water-Invite':invite}:{};
   if(!sandbox && (['thecraftysip.com','www.thecraftysip.com'].includes(location.hostname)||new URLSearchParams(location.search).has('checkout'))){
     try {
-      const response=await fetch('/api/checkout/options',{signal:AbortSignal.timeout(5000)});
-      if(response.ok)hosted=await response.json();
+      const response=await fetch('/api/checkout/options',{headers:inviteHeaders,signal:AbortSignal.timeout(8000)});
+      if(response.ok){
+        const options=await response.json();
+        if(options.demo){
+          showWater=options.showWater;
+          if(returning && JSON.parse(localStorage.getItem('crafty-sip.checkout.water'))?.checkout)
+            hosted={live:true,waterOnly:true,slots:[],asap:false};
+        }else hosted=options;
+      }
     }catch{}
   }
   // Append after the normal products to preserve existing local cart indices.
-  if (sandbox || hosted?.testWater) {
+  const waterOnly=hosted?.waterOnly;
+  if(invite&&!waterOnly) $('.brand-header').after(el('p','notice','Payment test unavailable. Demo only.'));
+  if (showWater || sandbox || hosted?.testWater) {
     const node=el('div','item test-water');
     const name=el('div','name','Water');
-    name.append(el('span','cn','水 · Test only'));
+    name.append(el('span','cn',waterOnly?'水 · Real payment':'水 · Test only'));
     node.append(name,el('div','price one',money(1)));
     $('.brand-header').after(node);
     products.push({node,name:'Water',prices:[1]});
   }
   let busy=false;
-  const key = hosted ? 'crafty-sip.checkout.'+(hosted.live?'live':'test') : sandbox ? 'crafty-sip.square.test.v1' : 'crafty-sip.sage.demo.v1';
+  const key = waterOnly?'crafty-sip.checkout.water':hosted ? 'crafty-sip.checkout.'+(hosted.live?'live':'test') : sandbox ? 'crafty-sip.square.test.v1' : 'crafty-sip.sage.demo.v1';
   let state = {cart:[],orders:[]};
   try {
     const saved = JSON.parse(localStorage.getItem(key));
@@ -61,6 +80,7 @@
   } catch {}
   // A test item may have expired since the customer last loaded this cart.
   state.cart=state.cart.filter(item=>products[item.id] && (!item.testWater || products[item.id].name==='Water'));
+  if(waterOnly)state.cart=state.cart.filter(i=>i.testWater&&i.qty===1).slice(0,1);
   let cart = state.cart;
   const table = new URLSearchParams(location.search).get('table');
   let service = !hosted && !sandbox && /^(?:[1-9]|10|11)$/.test(table) ? 'Table '+table : 'Pickup';
@@ -99,7 +119,7 @@
     const n = cart.reduce((a,i)=>a+i.qty,0);
     bar.hidden = !n;
     bar.replaceChildren(el('span','','View cart ('+n+')'),amount(sum(cart)));
-    info.replaceChildren(el('span','',hosted?.live?'Order for pickup':hosted?'Square Sandbox · Hosted checkout':sandbox?'Square Sandbox · Pickup':service+' · Demo only'),button('Cart ('+n+')','order-link',viewCart));
+    info.replaceChildren(el('span','',waterOnly?'Live test · Water only':hosted?.live?'Order for pickup':hosted?'Square Sandbox · Hosted checkout':sandbox?'Square Sandbox · Pickup':service+' · Demo only'),button('Cart ('+n+')','order-link',viewCart));
     if (hosted && state.checkout) info.append(button('Check payment','order-link',checkPayment));
     if (state.orders.length) info.append(button('My orders','order-link',historyView));
     if (temporary) info.append('Storage unavailable. This tab only.');
@@ -117,13 +137,14 @@
     function render(){
       value.textContent = item.qty;
       minus.disabled = item.qty<=1;
-      plus.disabled = item.qty>=99;
+      plus.disabled = waterOnly || item.qty>=99;
     }
     render();
     group.append(minus,value,plus);
     return group;
   }
   function customize(id,index=-1) {
+    if(waterOnly && !edit && cart.length)return viewCart();
     const product = products[id];
     const edit = index !== -1;
     const item = edit ? {...cart[index]} : {id,size:0,ice:0,sugar:0,flavor:0,qty:1,note:''};
@@ -173,7 +194,9 @@
       if (edit) viewCart(); else dialog.close();
     });
     add.append(total);
-    panel.append(label,note,row(el('strong','','Quantity'),counter(item,recalc)),add);
+    if(waterOnly)panel.append(el('p','notice','One plain water for pickup. This is a real $0.01 payment.'));
+    else panel.append(label,note);
+    panel.append(row(el('strong','','Quantity'),counter(item,recalc)),add);
     if (edit) panel.append(button('Back to cart','order-link',viewCart));
   }
   function summary(panel,items) {
@@ -275,7 +298,7 @@
     const help=el('p','secondary',hosted.live?'Get your pickup number and a link to track this order.':
       'Test delivery only. Use delivered@resend.dev or leave blank.');
     help.id='pickup-email-help';
-    const status=el('p','notice',hosted.live?'Review taxes and your final total on Square.':'Sandbox only. Use a fictional name and test card.');
+    const status=el('p','notice',waterOnly?'Real payment · $0.01 for one water to go. Daily 11 AM–5 PM ET.':hosted.live?'Review taxes and your final total on Square.':'Sandbox only. Use a fictional name and test card.');
     status.setAttribute('role','status');
     const send=button(hosted.live?'Continue to Square':'Test Square checkout','primary solo',async()=>{
       if(!validate())return;
@@ -297,7 +320,7 @@
         save();
         if(temporary){status.textContent='Enable site storage to continue to Square.';return;}
         const id=state.pending.id;
-        const response=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,id}),signal:AbortSignal.timeout(20000)});
+        const response=await fetch('/api/checkout',{method:'POST',headers:{...inviteHeaders,'Content-Type':'application/json'},body:JSON.stringify({...payload,id}),signal:AbortSignal.timeout(20000)});
         const data=await response.json();
         if(!response.ok){status.textContent=data.error||'Checkout unavailable.';return;}
         const target=new URL(data.url);
@@ -533,7 +556,7 @@
       panel.append(line);
     });
   }
-  products.forEach(({node,name},id)=>node.append(button('+','add-item',()=>customize(id),'Add '+name)));
+  products.forEach(({node,name},id)=>{if(!waterOnly||name==='Water')node.append(button('+','add-item',()=>customize(id),'Add '+name));});
   refresh();
   // Fragments stay out of request URLs and referrers. No account or prior browser state needed.
   function openEmailLink(){

@@ -165,7 +165,7 @@ export async function track(req,env) {
   }else if(typeof tracking!=='string'||!/^[a-f0-9-]{36}$/.test(tracking)||
     typeof requestedId!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(requestedId))return send(400);
   const live=['thecraftysip.com','www.thecraftysip.com'].includes(url.hostname);
-  if(live&&env.CHECKOUT_MODE!=='live')return send(403);
+  if(live&&!['live','water-only'].includes(env.CHECKOUT_MODE))return send(403);
   const location=(live?env.SQUARE_PRODUCTION_LOCATION_ID:env.SQUARE_SANDBOX_LOCATION_ID)?.trim();
   const token=(live?env.SQUARE_PRODUCTION_TOKEN:env.SQUARE_SANDBOX_TOKEN)?.replace(/\s/g,'');
   if(!location||!token)return send(503);
