@@ -1,25 +1,7 @@
 {
   "name": "crafty-sip",
-  "main": "square.mjs",
   "compatibility_date": "2026-12-16",
   "assets": {
-    "binding": "ASSETS",
     "directory": "./dist"
-  },
-  "durable_objects": {
-    "bindings": [
-      {
-        "name": "PICKUP_NUMBERS",
-        "class_name": "PickupNumbers"
-      }
-    ]
-  },
-  "migrations": [
-    {
-      "tag": "pickup-v1",
-      "new_sqlite_classes": [
-        "PickupNumbers"
-      ]
-    }
-  ]
+  }
 }

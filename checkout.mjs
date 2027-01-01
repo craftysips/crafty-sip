@@ -1,5 +1,6 @@
-import {fetchSquare} from './throttle.mjs';
-import {reserve} from './pickup.mjs';
+import {emailEnabled,recipient} from './pickup-email.mjs';
+import {square,verifyPayment} from './square-payment.mjs';
+import {reserve,ledger} from './pickup.mjs';
 // Live checkout never uses test credentials or a simulated card.
 const json=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error=(status,message)=>json(status,{error:message});
@@ -30,21 +31,6 @@ function config(env,url) {
     if(hours&&rates&&typeof hours==='object'&&typeof rates==='object')return {live,token,location,hours,rates};
   } catch {}
 }
-async function square(cfg,path,body) {
-  const base=cfg.live?'https://connect.squareup.com':'https://connect.squareupsandbox.com';
-  const response=await fetchSquare(base+'/v2/'+path,{
-    method:body?'POST':'GET',redirect:'manual',
-    headers:{Authorization:'Bearer '+cfg.token,'Content-Type':'application/json','Square-Version':'2025-10-16'},
-    body:body?JSON.stringify(body):undefined
-  });
-  if(!response.ok){
-    const code=(await response.json().catch(()=>null))?.errors?.[0]?.code;
-    const failure=Error('Square unavailable');
-    if(typeof code==='string' && /^[A-Z_]{2,60}$/.test(code))failure.squareCode=code;
-    throw failure;
-  }
-  return response.json();
-}
 export async function checkout(req,env,lines) {
   const url=new URL(req.url),cfg=config(env,url),now=Date.now();
   if(!cfg||url.protocol!=='https:')return error(503,'Online checkout is closed.');
@@ -54,28 +40,25 @@ export async function checkout(req,env,lines) {
     const slots=[];
     for(let at=Math.ceil((now+15*minute)/(15*minute))*15*minute;at<now+7*86400000;at+=15*minute)
       if(validSlot(cfg.hours,at))slots.push(at);
-    return json(200,{live:cfg.live,testWater,asap:validSlot(cfg.hours,now+10*minute),slots});
+    return json(200,{live:cfg.live,testWater,pickupEmail:emailEnabled(env),asap:validSlot(cfg.hours,now+10*minute),slots});
   }
   if(req.method!=='POST'||req.headers.get('origin')!==url.origin||req.headers.get('content-type')!=='application/json')
     return error(403,'Invalid request.');
   if(Number(req.headers.get('content-length'))>32768)return error(413,'Cart too large.');
   const data=await req.json().catch(()=>null);
-  if(!/^[0-9a-f-]{36}$/.test(data?.id||''))return error(400,'Invalid checkout.');
+  if(typeof data?.id!=='string'||!/^[0-9a-f-]{36}$/.test(data.id))return error(400,'Invalid checkout.');
   const {id,pickup,items,name,subtotal,orderId}=data;
   try {
     if(url.pathname==='/api/checkout/status'){
       if(!/^[A-Za-z0-9_-]{8,100}$/.test(orderId||''))return error(400,'Invalid order.');
-      const {order}=await square(cfg,'orders/'+orderId);
-      if(order.reference_id!==id||order.location_id!==cfg.location||order.id!==orderId)return error(404,'Order unavailable.');
-      const pid=order.tenders?.[0]?.payment_id||order.tenders?.[0]?.id;
-      if(!pid||order.state==='CANCELED')return json(200,{paid:false});
-      const {payment}=await square(cfg,'payments/'+encodeURIComponent(pid));
-      const paid=payment.status==='COMPLETED'&&payment.order_id===orderId&&payment.location_id===cfg.location&&
-        payment.amount_money?.currency==='USD'&&payment.amount_money.amount===order.total_money.amount&&!payment.refunded_money?.amount;
-      return json(200,paid?{paid,total:order.total_money.amount}:{paid:false});
+      const result=await verifyPayment(cfg,id,orderId);
+      if(!result)return error(404,'Order unavailable.');
+      return json(200,result);
     }
     if(url.pathname!=='/api/checkout')return error(404,'Unknown request.');
     if(typeof name!=='string'||!name.trim()||name.length>60||/[\x00-\x1f]/.test(name))return error(400,'Enter a pickup name.');
+    const email=recipient(data.email,env);
+    if(email===null)return error(400,'Check your email address or leave it blank.');
     const asap=pickup==='ASAP';
     if((!asap&&(!Number.isSafeInteger(pickup)||pickup%900000||pickup<now+10*minute||pickup>now+7*86400000))||
        !validSlot(cfg.hours,asap?now+10*minute:pickup))return error(400,'Choose another pickup time.');
@@ -92,7 +75,8 @@ export async function checkout(req,env,lines) {
       taxes.set(uid,{uid,name:'Sales tax',scope:'LINE_ITEM',type:'ADDITIVE',percentage:String(rate)});
       item.applied_taxes=[{tax_uid:uid}];
     }
-    const ticket=await reserve(env,cfg.location,id,pickup,line_items);
+    const ticket=await reserve(env,cfg.location,id,pickup,line_items,email);
+    if(!ticket)return error(409,'Checkout details changed. Please restart checkout.');
     const order={location_id:cfg.location,reference_id:id,line_items,taxes:[...taxes.values()],
       fulfillments:[{type:'PICKUP',state:'PROPOSED',pickup_details:{
         recipient:{display_name:'#'+ticket.number+' '+name.trim()},prep_time_duration:'PT10M',
@@ -102,7 +86,9 @@ export async function checkout(req,env,lines) {
       idempotency_key:id,order,checkout_options:{redirect_url:url.origin+'/menu?checkout=return',allow_tipping:false}
     });
     const target=new URL(link.url);
-    if(!link.order_id||target.protocol!=='https:'||target.hostname!==(cfg.live?'square.link':'sandbox.square.link'))throw Error('Invalid link');
+    if(typeof link.order_id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(link.order_id)||target.protocol!=='https:'||target.hostname!==(cfg.live?'square.link':'sandbox.square.link'))throw Error('Invalid link');
+    if(email)await ledger(env,cfg.location,{id,orderId:link.order_id,origin:url.origin,
+      live:cfg.live,location:cfg.location,action:'scheduleEmail'});
     return json(200,{url:target.href,orderId:link.order_id,ticket});
   } catch(err){
     if(!cfg.live && err.squareCode)return error(502,'Square Sandbox: '+err.squareCode);

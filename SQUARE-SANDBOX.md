@@ -1,16 +1,10 @@
-# Crafty Sip pickup test
+# Crafty Sip pickup tests
 
-Use a separate Worker for this branch. Do not attach the shop domain or deploy to the live Worker. From the repository root in a fresh checkout, run Node 22+ with Wrangler 4.
+Run `node --test square.test.mjs` with Node 22.13 or newer. The tests run locally without keys and cover both checkout flows and optional pickup email.
 
-    node --test square.test.mjs
-    mkdir -p dist && cp -R index.html menu.html b c d shared dist/
-    npx wrangler@4 deploy --name crafty-sip-sandbox
-    npx wrangler@4 secret put SQUARE_SANDBOX_TOKEN --name crafty-sip-sandbox
-    npx wrangler@4 secret put SQUARE_SANDBOX_LOCATION_ID --name crafty-sip-sandbox
-    npx wrangler@4 secret put SANDBOX_TEST_CODE --name crafty-sip-sandbox
+The dedicated test Worker uses `sandbox/wrangler.jsonc`. Its host is `crafty-sip-sandbox.craftysips2027.workers.dev`. It requires the matching Square Sandbox token and location as Worker secrets. Anonymous submissions are rate limited. Use fictional names and notes.
 
-Enter each value privately when prompted. Use the Sandbox Access token from thecraftysip, the Location ID copied from Sandbox > Locations for the same test account, and an independent random 24-character alphanumeric tester password. Never paste the Square token in the menu, chat, logs or Git. Only share the test password with authorized testers.
+- Open `/menu?sandbox=1` for a simulated fixed-card order. Verify items, pickup time and amount in the Square Sandbox dashboard. This flow never sends email.
+- Open `/menu?checkout=test` for hosted checkout with Square test cards. See [the checkout guide](CHECKOUT.md#optional-pickup-email) for the optional Resend test inbox.
 
-On the resulting workers.dev URL open /menu?sandbox=1. Add two large Strawberry Matcha Lattes, check $16.50 subtotal, choose a future Eastern time, enter the tester password and place a test order. Use fictional notes. Confirm the returned ID, items, pickup time and simulated payment in Square Developer Console > Sandbox test accounts > Default Test Account > Open > Orders. Check API logs on failures. If a result is ambiguous, check Square before changing the cart or time. The same pending cart and time reuse the request ID when storage is available.
-
-The standard menu and table flow remain browser demos. The sandbox uses a fixed test card, a fictional customer and 15-minute test slots for seven days without store-hour, capacity, tax or stock rules. No production payments, POS printing or live reservations. Delete the temporary Worker when finished.
+Production checkout stays disabled in the default static build. Keep all secrets out of source control and browser code.

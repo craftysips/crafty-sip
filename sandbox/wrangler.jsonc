@@ -29,7 +29,8 @@
   "vars": {
     "CHECKOUT_MODE": "hosted-test",
     "PICKUP_HOURS_ET": "{\"Mon\":[0,1440],\"Tue\":[0,1440],\"Wed\":[0,1440],\"Thu\":[0,1440],\"Fri\":[0,1440],\"Sat\":[0,1440],\"Sun\":[0,1440]}",
-    "PICKUP_TAX_PERCENT": "{\"default\":0}"
+    "PICKUP_TAX_PERCENT": "{\"default\":0}",
+    "PICKUP_EMAIL": "on"
   },
   "ratelimits": [
     {
