@@ -144,7 +144,7 @@
     return group;
   }
   function customize(id,index=-1) {
-    if(waterOnly && !edit && cart.length)return viewCart();
+    if(waterOnly && index===-1 && cart.length)return viewCart();
     const product = products[id];
     const edit = index !== -1;
     const item = edit ? {...cart[index]} : {id,size:0,ice:0,sugar:0,flavor:0,qty:1,note:''};
