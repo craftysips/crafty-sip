@@ -107,8 +107,11 @@ test('No browser return required, concurrent retry, private link and live status
   assert.equal(m.scheduled(),null);
   const {body}=m.sent[0];
   assert.deepEqual(body.to,[email]);
-  assert.match(body.subject,/#101/);
-  assert.match(body.html,/2 × Strawberry Matcha Latte/);
+  assert.match(body.subject,/#001/);
+  assert.match(body.html,/Strawberry Matcha Latte × 2/);
+  assert.match(body.html,/Large · Regular Ice · 50% Sugar/);
+  assert.match(body.html,/THE CRAFTY SIP/);
+  assert.match(body.html,/Pickup #001/);
   assert.match(body.text,/\$17\.33/);
   const token=body.text.match(/https:\/\/thecraftysip.com\/menu#pickup=([0-9a-f-]{36})/)[1];
   assert.ok(body.html.includes('#pickup='+token));
@@ -116,7 +119,7 @@ test('No browser return required, concurrent retry, private link and live status
   assert.equal((await m.track(crypto.randomUUID())).status,404);
   assert.equal((await m.track('101')).status,400);
   m.order.fulfillments[0].state='PREPARED';
-  assert.deepEqual(await (await m.track(token)).json(),{number:101,pickupAt:ticket.pickupAt,status:'ready'});
+  assert.deepEqual(await (await m.track(token)).json(),{number:1,pickupAt:ticket.pickupAt,status:'ready'});
   m.order.reference_id=crypto.randomUUID();
   assert.equal((await m.track(token)).status,404);
   m.advance(31*86400000);

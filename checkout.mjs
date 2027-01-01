@@ -91,11 +91,11 @@ export async function checkout(req,env,lines) {
       taxes.set(uid,{uid,name:'Sales tax',scope:'LINE_ITEM',type:'ADDITIVE',percentage:String(rate)});
       item.applied_taxes=[{tax_uid:uid}];
     }
-    const ticket=await reserve(env,cfg.location,id,pickup,line_items,email);
+    const ticket=await reserve(env,cfg.location,id,pickup,line_items,email,name);
     if(!ticket)return error(409,'Checkout details changed. Please restart checkout.');
     const order={location_id:cfg.location,reference_id:id,line_items,taxes:[...taxes.values()],
       fulfillments:[{type:'PICKUP',state:'PROPOSED',pickup_details:{
-        recipient:{display_name:'#'+ticket.number+' '+name.trim()},prep_time_duration:'PT10M',
+        recipient:{display_name:'#'+String(ticket.number).padStart(3,'0')+' '+name.trim()},prep_time_duration:'PT10M',
         ...(asap?{schedule_type:'ASAP'}:{schedule_type:'SCHEDULED',pickup_at:new Date(pickup).toISOString()})
       }}]};
     const {payment_link:link}=await square(cfg,'online-checkout/payment-links',{

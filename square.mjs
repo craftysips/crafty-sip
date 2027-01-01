@@ -27,12 +27,12 @@ function lines(html, items, testWater=false) {
     const price = pick(prices,size);
     const options = [];
     if (prices.length===2) {
-      options.push(pick(['Regular','Large'],size),pick(['Regular ice','Less ice','No ice'],ice),
-        pick(['100%','75%','50%','25%','0%'],sugar)+' sugar');
+      options.push(pick(['Regular','Large'],size),pick(['Regular Ice','Less Ice','No Ice'],ice),
+        pick(['100%','75%','50%','25%','0%'],sugar)+' Sugar');
     } else if (ice!==0 || sugar!==0) throw Error('cake');
     options.push(pick(name==='Classic Latte'?['','Vanilla','Caramel','Hazelnut','Pistachio']:[''],flavor));
     const details = [...options,note.trim()].filter(Boolean).join(' · ');
-    return {name,quantity:String(qty),base_price_money:money(price+(flavor?60:0)),...(details?{note:details}:{})};
+    return {name,receiptOptions:options.filter(Boolean).join(' · '),quantity:String(qty),base_price_money:money(price+(flavor?60:0)),...(details?{note:details}:{})};
   });
 }
 
@@ -84,7 +84,7 @@ export default {
   const total=line_items.reduce((s,i)=>s+i.quantity*i.base_price_money.amount,0);
   if (subtotal!==total) return fail(409,'Menu prices changed. Reload the menu.');
   let ticket;
-  try {ticket=await reserve(env,location_id,id,pickup,line_items);}
+  try {ticket=await reserve(env,location_id,id,pickup,line_items,undefined,name);}
   catch {return fail(503,'Could not reserve a pickup number. Please try again.');}
   let diagnostic='Square Sandbox';
   async function square(path,payload) {
@@ -120,7 +120,7 @@ export default {
     const {order}=await square('orders',{idempotency_key:id,order:{
       location_id,line_items,reference_id:id,
       fulfillments:[{type:'PICKUP',state:'PROPOSED',pickup_details:{
-        recipient:{display_name:'#'+ticket.number+' '+name.trim()},prep_time_duration:'PT10M',
+        recipient:{display_name:'#'+String(ticket.number).padStart(3,'0')+' '+name.trim()},prep_time_duration:'PT10M',
         ...(pickup==='ASAP'?{schedule_type:'ASAP'}:{schedule_type:'SCHEDULED',pickup_at:new Date(pickup).toISOString()})
       }}]
     }});

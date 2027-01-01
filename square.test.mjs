@@ -1,7 +1,7 @@
 import './tests/pickup-email.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {PickupNumbers,fulfillmentStatus,businessDay} from './pickup.mjs';
-function counter(){
+function counter(seed){
   const db=new DatabaseSync(':memory:');
   const sql={exec:(query,...args)=>db.prepare(query).all(...args)};
   const obj=new PickupNumbers({storage:{sql,transactionSync(fn){
@@ -9,6 +9,7 @@ function counter(){
     try{const result=fn();db.exec('COMMIT');return result;}
     catch(e){db.exec('ROLLBACK');throw e;}
   }}});
+  seed?.(db);
   return {idFromName:id=>id,get:()=>({fetch:(url,options)=>obj.fetch(new Request(url,options))})};
 }
 import {readFileSync} from 'node:fs';
@@ -43,14 +44,16 @@ test('Scheduled order, payment failure and idempotent retry',async t=>{
     return Response.json({payment:{status:'COMPLETED',order_id:'test'}});
   });
   assert.equal((await submit()).status,502);
-  const result=await (await submit()).json();assert.equal(result.orderId,'test');assert.ok(result.paid);assert.equal(result.ticket.number,101);
+  const result=await (await submit()).json();assert.equal(result.orderId,'test');assert.ok(result.paid);assert.equal(result.ticket.number,1);
   assert.deepEqual(calls.slice(0,2),calls.slice(2));
   assert.equal(calls[0].url,'https://connect.squareupsandbox.com/v2/orders');
   assert.equal(calls[1].url,'https://connect.squareupsandbox.com/v2/payments');
   const order=calls[0].body.order;
   assert.equal(order.fulfillments[0].pickup_details.pickup_at,new Date(cart.pickup).toISOString());
-  assert.equal(order.fulfillments[0].pickup_details.recipient.display_name,'#101 小林');
-  assert.match(order.line_items[0].note,/^#101 · Pickup .*\d+:\d\d .*[ED]ST/);
+  assert.equal(order.fulfillments[0].pickup_details.recipient.display_name,'#001 小林');
+  assert.match(order.line_items[0].note,/^#001 · Pickup .*\d+:\d\d .*[ED]ST/);
+  assert.match(order.line_items[0].note,/Name: 小林 · Large/);
+  assert.equal(order.line_items[0].receiptOptions,undefined);
   assert.equal(order.line_items[0].base_price_money.amount,825);
   assert.match(order.line_items[0].note,/50%/);
   assert.equal(calls[1].body.order_id,'test');
@@ -121,12 +124,12 @@ test('One sequence per ET pickup date including concurrent orders and retries',a
   const t=Date.parse('2099-01-01T04:59:59Z');
   const results=await Promise.all(Array.from({length:60},(_,i)=>call(i.toString(),t)));
   assert.equal(new Set(results.map(row=>row.number)).size,60);
-  assert.equal(results[0].number,101);
-  assert.equal(results[59].number,160);
+  assert.equal(results[0].number,1);
+  assert.equal(results[59].number,60);
   assert.equal(results[0].day,'2098-12-31');
-  assert.equal((await call('next',t+1000)).number,101);
+  assert.equal((await call('next',t+1000)).number,1);
   assert.deepEqual((await call('0',t)),results[0]);
-  assert.equal((await call('next2',t+1000)).number,102);
+  assert.equal((await call('next2',t+1000)).number,2);
   assert.equal(businessDay(Date.parse('2026-07-01T03:59:59Z')),'2026-06-30');
   assert.equal(businessDay(Date.parse('2026-07-01T04:00:00Z')),'2026-07-01');
 });
@@ -143,8 +146,8 @@ test('Only matched receipts can see fulfillment status, no customer data returne
   });
   const {ticket}=await (await submit({},config)).json();
   const sent=JSON.parse(spy.mock.calls[0].arguments[1].body).order;
-  assert.match(sent.fulfillments[0].pickup_details.recipient.display_name,/^#101 /);
-  assert.match(sent.line_items[0].note,/^#101 /);
+  assert.match(sent.fulfillments[0].pickup_details.recipient.display_name,/^#001 /);
+  assert.match(sent.line_items[0].note,/^#001 /);
   const get=(tracking,oid=orderId)=>app.fetch(new Request(origin+'/api/pickup/status',{
     method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({tracking,orderId:oid})}),config);
   assert.equal((await get(crypto.randomUUID())).status,404);
@@ -185,7 +188,7 @@ test('Water at one cent is available in Sandbox only and rate limited',async t=>
   assert.equal(spy.mock.callCount(),0);
   assert.equal((await hostedRequest(cfg,data)).status,200);
   const body=JSON.parse(spy.mock.calls[0].arguments[1].body);
-  assert.match(body.order.line_items[0].note,/^#\d+ · Pickup ASAP$/);
+  assert.match(body.order.line_items[0].note,/^#\d+ · Pickup ASAP · Name: Test$/);
   assert.match(body.order.fulfillments[0].pickup_details.recipient.display_name,/^#\d+ Test$/);
   assert.equal(body.order.line_items[0].base_price_money.amount,1);
   assert.equal(body.checkout_options.redirect_url,worker+'/menu?checkout=return');
@@ -213,7 +216,7 @@ test('20 parallel sandbox orders stay paired with their own payment, ticket and 
   results.forEach((o,i)=>{
     assert.equal(o.orderId,batch[i].id);
     assert.ok(o.paid && pays.has(o.orderId));
-    assert.equal(ids.get(o.orderId),'#'+o.ticket.number+' · Pickup ASAP');
+    assert.equal(ids.get(o.orderId),'#'+String(o.ticket.number).padStart(3,'0')+' · Pickup ASAP · Name: Test');
   });
 });
 test('20 parallel hosted checkout submissions repeated twice reuse the same keys and tickets per cart',async t=>{
@@ -360,4 +363,12 @@ test('Production pilot limits, tax, hours, and expiry',async t=>{
   now=Date.parse(vars.TEST_WATER_UNTIL_UTC);
   assert.equal((await send(order)).status,403);
   assert.equal(spy.mock.callCount(),1);
+});
+test('Preserve existing #101, start at #001 and skip any reserved numbers',async()=>{
+  const at=Date.parse('2099-05-01T18:00:00Z');
+  const obj=counter(db=>db.prepare('INSERT INTO tickets VALUES(?,?,?,?,?)').run('prior',businessDay(at),101,'old',at)).get();
+  const reserve=id=>obj.fetch('https://test.local/',{method:'POST',body:JSON.stringify({id,at})}).then(r=>r.json());
+  for(let n=1;n<=100;n++)assert.equal((await reserve('req'+n)).number,n);
+  assert.equal((await reserve('prior')).number,101);
+  assert.equal((await reserve('after')).number,102);
 });

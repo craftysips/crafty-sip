@@ -96,7 +96,12 @@ export class PickupNumbers {
         return prior;
       }
       const day=businessDay(at);
-      const [{number}]=[...sql.exec('SELECT COALESCE(MAX(number),100)+1 AS number FROM tickets WHERE day=?',day)];
+      // Existing reservations can start at 101. Fill the low range, then skip taken numbers.
+      const [{number}]=[...sql.exec(`SELECT MIN(n) AS number FROM (
+        SELECT 1 AS n UNION ALL SELECT number+1 FROM tickets WHERE day=?
+      ) candidates WHERE NOT EXISTS (
+        SELECT 1 FROM tickets WHERE day=? AND number=candidates.n
+      )`,day,day)];
       const secret=crypto.randomUUID();
       sql.exec('INSERT INTO tickets VALUES(?,?,?,?,?)',id,day,number,secret,at);
       if(email){
@@ -125,17 +130,23 @@ export const validPickupName=value=>typeof value==='string' && value.length<=60 
 const receiptTime=new Intl.DateTimeFormat('en-US',{
   timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
 });
-export async function reserve(env,location,id,pickup,lines,email) {
+export async function reserve(env,location,id,pickup,lines,email,pickupName='') {
   const at=pickup==='ASAP'?Date.now()+600000:pickup;
   // Use server-validated menu names and quantities only, never customer notes.
-  const items=email?lines.map(item=>item.quantity+' × '+item.name):undefined;
+  const recipientName=pickupName.trim();
+  const items=email?lines.map((item,i)=>[i===0 && recipientName && 'Pickup name · '+recipientName,
+    item.name+' × '+item.quantity,item.receiptOptions].filter(Boolean).join('\n')):undefined;
+  for(const item of lines)delete item.receiptOptions;
   const ticket=await ledger(env,location,{id,at,email,items});
   if(!ticket)return null;
   if(ticket.day!==businessDay(at)||ticket.pickup_ms<Date.now()-3600000)
     throw Error('Expired pickup request');
-  const tag='#'+ticket.number+' · Pickup '+(pickup==='ASAP'?'ASAP':receiptTime.format(ticket.pickup_ms));
+  const tag='#'+String(ticket.number).padStart(3,'0')+' · Pickup '+(pickup==='ASAP'?'ASAP':receiptTime.format(ticket.pickup_ms));
   // Keep the number on the item even if hosted checkout changes the pickup name.
-  for(const item of lines)item.note=[tag,item.note].filter(Boolean).join(' · ');
+  for(const [index,item] of lines.entries()){
+    const nickname=index===0 && recipientName ? 'Name: '+recipientName : '';
+    item.note=[tag,nickname,item.note].filter(Boolean).join(' · ');
+  }
   return {number:ticket.number,tracking:ticket.tracking,pickupAt:ticket.pickup_ms};
 }
 

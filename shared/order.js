@@ -27,12 +27,12 @@
   }));
   const sizes = ['Regular','Large'];
   const flavors = ['Plain','Vanilla','Caramel','Hazelnut','Pistachio'];
-  const ice = ['Regular ice','Less ice','No ice'];
+  const ice = ['Regular Ice','Less Ice','No Ice'];
   const sugar = ['100%','75%','50%','25%','0%'];
   const cost = item => products[item.id].prices[item.size] + (item.flavor ? 60 : 0);
   const sum = items => items.reduce((total,i)=>total + cost(i)*i.qty,0);
   const details = i => [
-    ...(products[i.id].prices.length > 1 ? [sizes[i.size],ice[i.ice],sugar[i.sugar]+' sugar'] : []),
+    ...(products[i.id].prices.length > 1 ? [sizes[i.size],ice[i.ice],sugar[i.sugar]+' Sugar'] : []),
     i.flavor ? flavors[i.flavor] : '',i.note
   ].filter(Boolean).join(' · ');
   const sandbox = !['thecraftysip.com','www.thecraftysip.com'].includes(location.hostname) && new URLSearchParams(location.search).get('sandbox')==='1';
@@ -202,7 +202,7 @@
   function summary(panel,items) {
     items.forEach(i=>{
       const line = el('div','line');
-      line.append(row(el('strong','',i.qty+' × '+i.name),amount(i.total)));
+      line.append(row(el('strong','',i.name+' × '+i.qty),amount(i.total)));
       if (i.options) line.append(el('p','secondary',i.options));
       panel.append(line);
     });
@@ -276,7 +276,7 @@
     name.required=true;
     name.placeholder='First name or nickname';
     name.addEventListener('input',()=>name.setCustomValidity(''));
-    const label=el('label','label','Name for pickup (required)');
+    const label=el('label','label','Pickup name (required) · Shown on receipt');
     label.htmlFor=name.id;
     const validate=()=>{
       name.setCustomValidity(/[\p{L}\p{N}]/u.test(name.value)?'':'Enter a name for pickup.');
@@ -326,7 +326,7 @@
         const target=new URL(data.url);
         if(target.origin!==(hosted.live?'https://square.link':'https://sandbox.square.link'))throw Error();
         state.checkout={id,orderId:data.orderId,cart:JSON.stringify(cart),
-          order:{items,ticket:data.ticket,date:pickup==='ASAP'?'ASAP pickup':'Pickup '+format.format(pickup),service:hosted.live?'Pickup':'Sandbox'}};
+          order:{items,pickupName:payload.name,ticket:data.ticket,date:pickup==='ASAP'?'ASAP pickup':'Pickup '+format.format(pickup),service:hosted.live?'Pickup':'Sandbox'}};
         save();
         if(temporary)throw Error();
         location.assign(target.href);
@@ -400,7 +400,7 @@
           status.textContent=data.error || 'Test failed. Check Sandbox Orders.';
           return;
         }
-        const order={id:data.orderId,ticket:data.ticket,date:payload.pickup==='ASAP'?'ASAP pickup · About 10 minutes':'Pickup '+format.format(payload.pickup),service:'Sandbox',items};
+        const order={id:data.orderId,pickupName:payload.name,ticket:data.ticket,date:payload.pickup==='ASAP'?'ASAP pickup · About 10 minutes':'Pickup '+format.format(payload.pickup),service:'Sandbox',items};
         state.orders=[order,...state.orders].slice(0,10);
         delete state.pending;
         cart.length=0;
@@ -450,7 +450,7 @@
   };
   const pickupTime=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',
     weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
-  const when=order=>order.ticket?'Pickup · '+pickupTime.format(order.ticket.pickupAt):order.date;
+  const when=order=>order.ticket?'Pickup Time · '+pickupTime.format(order.ticket.pickupAt):order.date;
   async function pickupStatus(body) {
     const res=await fetch('/api/pickup/status',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
@@ -489,8 +489,9 @@
     const check=button('Refresh','order-link',()=>poll(true));
     const sync=el('div','pickup-sync');
     sync.append(update,check);
-    box.append(el('p','','Pickup number'),el('strong','pickup-no','#'+ticket.number),
+    box.append(el('strong','','THE CRAFTY SIP'),el('p','','Pickup'),el('strong','pickup-no','#'+String(ticket.number).padStart(3,'0')),
       step,el('p','pickup-when',when(order)),hint,sync);
+    if(order.pickupName)box.insertBefore(el('strong','pickup-when',order.pickupName),step);
     panel.append(box);
     if(order.service==='Sandbox')panel.append(el('p','notice','Square Sandbox · Test only. No charge or pickup.'));
     let timer,active=true,loading=false;
@@ -544,7 +545,7 @@
     else panel.append(el('strong','',order.id+' · '+order.service),el('p','secondary',order.date),
       el('p','notice',hosted?.live?'Paid '+money(order.total)+' via Square.':sandbox||hosted?'Test payment completed. No real charge or pickup.':(temporary?'Available in this tab only.':'Saved on this device only.')+' The café has not received this order.'));
     summary(panel,order.items);
-    if(order.ticket && order.total!=null)panel.append(row(el('strong','','Total paid'),amount(order.total)));
+    if(order.ticket && order.total!=null)panel.append(row(el('strong','','Total Paid'),amount(order.total)));
     panel.append(button('Back to menu','primary solo',()=>dialog.close()),button('My orders','order-link',historyView));
   }
   function historyView(){
@@ -552,7 +553,7 @@
     panel.append(el('p','secondary','Last 10 orders on this device.'));
     state.orders.forEach(order=>{
       const line = el('div','line');
-      line.append(button(order.ticket?'Pickup #'+order.ticket.number:order.id+' · '+order.service,'order-link',()=>receipt(order)),el('p','secondary',when(order)));
+      line.append(button(order.ticket?'Pickup #'+String(order.ticket.number).padStart(3,'0'):order.id+' · '+order.service,'order-link',()=>receipt(order)),el('p','secondary',when(order)));
       panel.append(line);
     });
   }
