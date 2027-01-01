@@ -120,6 +120,11 @@ export async function ledger(env,location,body) {
   return res.json();
 }
 
+export const validPickupName=value=>typeof value==='string' && value.length<=60 &&
+  /[\p{L}\p{N}]/u.test(value) && !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(value);
+const receiptTime=new Intl.DateTimeFormat('en-US',{
+  timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
+});
 export async function reserve(env,location,id,pickup,lines,email) {
   const at=pickup==='ASAP'?Date.now()+600000:pickup;
   // Use server-validated menu names and quantities only, never customer notes.
@@ -128,7 +133,7 @@ export async function reserve(env,location,id,pickup,lines,email) {
   if(!ticket)return null;
   if(ticket.day!==businessDay(at)||ticket.pickup_ms<Date.now()-3600000)
     throw Error('Expired pickup request');
-  const tag='#'+ticket.number;
+  const tag='#'+ticket.number+' · Pickup '+(pickup==='ASAP'?'ASAP':receiptTime.format(ticket.pickup_ms));
   // Keep the number on the item even if hosted checkout changes the pickup name.
   for(const item of lines)item.note=[tag,item.note].filter(Boolean).join(' · ');
   return {number:ticket.number,tracking:ticket.tracking,pickupAt:ticket.pickup_ms};

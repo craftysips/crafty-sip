@@ -1,6 +1,6 @@
 import {emailEnabled,recipient} from './pickup-email.mjs';
 import {square,verifyPayment} from './square-payment.mjs';
-import {reserve,ledger} from './pickup.mjs';
+import {reserve,ledger,validPickupName} from './pickup.mjs';
 // Live checkout never uses test credentials or a simulated card.
 const json=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const error=(status,message)=>json(status,{error:message});
@@ -56,7 +56,7 @@ export async function checkout(req,env,lines) {
       return json(200,result);
     }
     if(url.pathname!=='/api/checkout')return error(404,'Unknown request.');
-    if(typeof name!=='string'||!name.trim()||name.length>60||/[\x00-\x1f]/.test(name))return error(400,'Enter a pickup name.');
+    if(!validPickupName(name))return error(400,'Enter a pickup name.');
     const email=recipient(data.email,env);
     if(email===null)return error(400,'Check your email address or leave it blank.');
     const asap=pickup==='ASAP';
