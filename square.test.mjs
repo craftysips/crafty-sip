@@ -373,3 +373,44 @@ test('Preserve existing #101, start at #001 and skip any reserved numbers',async
   assert.equal((await reserve('prior')).number,101);
   assert.equal((await reserve('after')).number,102);
 });
+
+test('Recover only the original unpaid link, refuse mismatches and verify cancellation',async t=>{
+  const id=crypto.randomUUID(),orderId='pendingOrder',linkId='originalLink';
+  const order={id:orderId,state:'DRAFT',reference_id:id,location_id:'shop',created_at:new Date().toISOString()};
+  const link={id:linkId,order_id:orderId,url:'https://square.link/u/demo'};
+  let deletes=0,paid=false,fail=false;
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    if(opts.method==='DELETE'){
+      deletes++;
+      return Response.json({cancelled_order_id:fail?'other':orderId});
+    }
+    assert.equal(opts.method,'GET');
+    if(url.endsWith('orders/'+orderId))return Response.json({order});
+    if(url.endsWith('payments/p1'))return Response.json({payment:{order_id:orderId,location_id:'shop',status:paid?'COMPLETED':'PENDING',amount_money:{amount:1,currency:'USD'}}});
+    assert.ok(url.endsWith('payment-links/'+linkId));
+    return Response.json({payment_link:link});
+  });
+  const send=async(action,changes={})=>req('/status',{id,orderId,linkId,action,...changes});
+  assert.equal((await (await send('check')).json()).url,undefined);
+  assert.equal((await (await send('resume')).json()).url,link.url);
+  assert.equal((await send('cancel',{id:crypto.randomUUID()})).status,404);
+  link.order_id='other';
+  assert.equal((await send('cancel')).status,404);
+  link.order_id=orderId;
+  link.url='https://example.com/';
+  assert.equal((await send('resume')).status,404);
+  link.url='https://square.link/u/demo';
+  order.created_at=new Date(0).toISOString();
+  assert.equal((await (await send('resume')).json()).expired,true);
+  order.tenders=[{payment_id:'p1'}];order.total_money={amount:1};
+  assert.deepEqual(await (await send('cancel')).json(),{paid:false});
+  paid=true;
+  for(const action of ['resume','cancel'])assert.deepEqual(await (await send(action)).json(),{paid:true,total:1});
+  assert.equal(deletes,0);
+  delete order.tenders;
+  fail=true;
+  assert.equal((await send('cancel')).status,502);
+  fail=false;
+  assert.equal((await (await send('cancel')).json()).closed,true);
+  assert.equal(deletes,2);
+});

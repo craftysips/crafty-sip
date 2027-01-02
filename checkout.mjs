@@ -58,7 +58,9 @@ export async function checkout(req,env,lines) {
   try {
     if(url.pathname==='/api/checkout/status'){
       if(!/^[A-Za-z0-9_-]{8,100}$/.test(orderId||''))return error(400,'Invalid order.');
-      const result=await verifyPayment(cfg,id,orderId);
+      const recovery=['check','resume','cancel'].includes(data.action)
+        ?{action:data.action,linkId:data.linkId,expired:limited&&!testWater}:undefined;
+      const result=await verifyPayment(cfg,id,orderId,recovery);
       if(!result)return error(404,'Order unavailable.');
       return json(200,result);
     }
@@ -104,7 +106,7 @@ export async function checkout(req,env,lines) {
     if(typeof link.order_id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(link.order_id)||target.protocol!=='https:'||target.hostname!==(cfg.live?'square.link':'sandbox.square.link'))throw Error('Invalid link');
     if(email)await ledger(env,cfg.location,{id,orderId:link.order_id,origin:url.origin,
       live:cfg.live,location:cfg.location,action:'scheduleEmail'});
-    return json(200,{url:target.href,orderId:link.order_id,ticket});
+    return json(200,{url:target.href,orderId:link.order_id,linkId:link.id,ticket});
   } catch(err){
     if(!cfg.live && err.squareCode)return error(502,'Square Sandbox: '+err.squareCode);
     return error(502,'Square could not confirm the request. Please check your order before trying again.');}

@@ -247,20 +247,30 @@
     panel.append(row(el('strong','','Subtotal'),subtotal),
       button('Review order','primary solo',review),button('Keep browsing','order-link',()=>dialog.close()));
   }
-  async function checkPayment() {
+  async function checkPayment(action='check') {
+    if(typeof action!=='string')action='check';
     const pending=state.checkout;
-    if (!pending) return;
+    if(!pending||busy)return;
     const panel=open('Check payment');
-    const status=el('p','notice','Checking with Square…');
+    const title=panel.querySelector('h2');
+    summary(panel,pending.order.items);
+    panel.append(el('p','secondary',pending.order.date));
+    const status=el('p','notice',action==='cancel'?'Canceling unpaid checkout…':'Checking with Square…');
     status.setAttribute('role','status');
     panel.append(status);
+    const close=panel.querySelector('.close');
+    const reset=()=>{delete state.checkout;delete state.pending;save();viewCart();};
+    const again=()=>checkPayment();
+    close.disabled=busy=true;
     try {
       const response=await fetch('/api/checkout/status',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({id:pending.id,orderId:pending.orderId}),signal:AbortSignal.timeout(12000)});
+        body:JSON.stringify({id:pending.id,orderId:pending.orderId,linkId:pending.linkId,action}),signal:AbortSignal.timeout(27000)});
       const data=await response.json();
-      if(response.ok && data.paid && state.checkout===pending){
+      if(!response.ok)throw Error();
+      if(state.checkout!==pending)return;
+      if(data.paid){
         const order={...pending.order,id:pending.orderId,total:data.total};
-        state.orders=[order,...state.orders].slice(0,10);
+        state.orders=[order,...state.orders.filter(o=>o.id!==order.id)].slice(0,10);
         if(JSON.stringify(cart)===pending.cart)cart.length=0;
         delete state.checkout;
         delete state.pending;
@@ -268,10 +278,44 @@
         receipt(order);
         return;
       }
-    } catch {}
-    status.textContent='Payment not confirmed. Check your Square receipt before paying again.';
-    panel.append(el('p','secondary','Order '+pending.orderId),button('Check again','primary solo',checkPayment),
-      button('Back to cart','order-link',viewCart));
+      if(data.closed){
+        if(action==='cancel')return reset();
+        title.textContent='Checkout closed';
+        status.textContent='This order was canceled. Return to your cart to start again.';
+        panel.append(button('Back to cart','primary solo',reset));
+        return;
+      }
+      if(data.resumable && action==='resume'){
+        const target=new URL(data.url);
+        if(target.origin!==(hosted.live?'https://square.link':'https://sandbox.square.link'))throw Error();
+        status.textContent='Opening your original Square checkout…';
+        location.assign(target.href);
+        return;
+      }
+      title.textContent=data.expired?'Checkout expired':'Payment pending';
+      if(data.resumable||data.expired){
+        status.textContent=data.expired?'Cancel this checkout and choose a new pickup time.':
+          'No payment confirmed. If you already paid, check the status before trying again.';
+        if(data.resumable)panel.append(button('Continue payment','primary solo',()=>checkPayment('resume')));
+        panel.append(button('Check payment status','order-link',again),
+          button('Cancel order','order-link',()=>{
+            const confirm=open('Cancel unpaid order?');
+            confirm.append(el('p','notice','This will close the Square payment link. Your items will stay in your cart.'),
+              button('Yes, cancel order','primary solo',()=>checkPayment('cancel')),
+              button('Go back','order-link',again));
+          }));
+        return;
+      }
+      if(data.legacy){
+        status.textContent='This older checkout cannot be reopened here. Check your Square receipt first.';
+        panel.append(button('Check payment status','primary solo',again),button('I did not pay. Start over','order-link',reset));
+        return;
+      }
+      status.textContent='Payment is unresolved. Do not pay again. Check your Square receipt or contact the café.';
+    } catch {
+      status.textContent='Unable to verify payment. Check again before paying.';
+    } finally {close.disabled=busy=false;}
+    panel.append(el('p','secondary','Order '+pending.orderId),button('Check payment status','primary solo',again));
   }
   function pickupNameField() {
     const name=el('input');
@@ -331,7 +375,7 @@
         if(!response.ok){status.textContent=data.error||'Checkout unavailable.';return;}
         const target=new URL(data.url);
         if(target.origin!==(hosted.live?'https://square.link':'https://sandbox.square.link'))throw Error();
-        state.checkout={id,orderId:data.orderId,cart:JSON.stringify(cart),
+        state.checkout={id,orderId:data.orderId,linkId:data.linkId,cart:JSON.stringify(cart),
           order:{items,pickupName:payload.name,ticket:data.ticket,date:pickup==='ASAP'?'ASAP pickup':'Pickup '+format.format(pickup),service:hosted.live?'Pickup':'Sandbox'}};
         save();
         if(temporary)throw Error();
@@ -427,13 +471,8 @@
     panel.append(timing,estimate,later,nameLabel,name,status,send,back);
   }
   function review() {
+    if(hosted && state.checkout)return checkPayment();
     const panel = open('Review order');
-    if(hosted && state.checkout){
-      panel.append(el('p','notice','A checkout is pending. Check payment before starting another order.'),
-        button('Check payment','primary solo',checkPayment),
-        button('I did not pay. Start over','order-link',()=>{delete state.checkout;delete state.pending;save();review();}));
-      return;
-    }
     const items = cart.map(i=>({name:products[i.id].name,qty:i.qty,options:details(i),total:cost(i)*i.qty}));
     panel.append(el('strong','',service));
     summary(panel,items);
