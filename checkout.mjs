@@ -35,14 +35,13 @@ export async function checkout(req,env,lines) {
   const url=new URL(req.url),cfg=config(env,url),now=Date.now();
   if(!cfg||url.protocol!=='https:')return error(503,'Online checkout is closed.');
   const limited=cfg.live && env.CHECKOUT_MODE==='water-only';
-  if(limited && url.pathname!=='/api/checkout/status'){
-    if(!(now<Date.parse(env.TEST_WATER_UNTIL_UTC||''))){
-      if(req.method==='GET'&&url.pathname==='/api/checkout/options')
-        return json(200,{demo:true});
-      return error(403,'This payment test is closed.');
-    }
+  const testWater=!cfg.live || (limited && env.WATER_AVAILABLE==='true') ||
+    now<Date.parse(env.TEST_WATER_UNTIL_UTC||'');
+  if(limited && !testWater && url.pathname!=='/api/checkout/status'){
+    if(req.method==='GET' && url.pathname==='/api/checkout/options')
+      return json(200,{demo:true});
+    return error(403,'This payment test is closed.');
   }
-  const testWater=!cfg.live || now<Date.parse(env.TEST_WATER_UNTIL_UTC||'');
   if(url.pathname==='/api/checkout/options'&&req.method==='GET'){
     const slots=[];
     for(let at=Math.ceil((now+15*minute)/(15*minute))*15*minute;at<now+7*86400000;at+=15*minute)

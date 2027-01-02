@@ -337,9 +337,9 @@ test('Both anonymous Sandbox entry points are restricted to the designated host 
   assert.equal(spy.mock.callCount(),0);
 });
 
-test('Production pilot limits, tax, hours, and expiry',async t=>{
+test('Water stays available after the old cutoff with correct tax, hours and cart limits',async t=>{
   const vars=JSON.parse(readFileSync(new URL('./wrangler.checkout.jsonc',import.meta.url))).vars;
-  let now=Date.parse(vars.TEST_WATER_UNTIL_UTC)-86400000-9*3600000;
+  const now=Date.parse('2027-01-05T13:00:00Z');
   t.mock.method(Date,'now',()=>now);
   const cfg={...shop,...vars,PICKUP_NUMBERS:counter(),WATER_SUBMISSIONS:{limit:async()=>({success:true})}};
   const send=body=>app.fetch(new Request(live+'/api/checkout'+(body?'':'/options'),{
@@ -347,6 +347,7 @@ test('Production pilot limits, tax, hours, and expiry',async t=>{
   }),cfg);
   const opts=await (await send()).json();
   assert.equal(opts.waterOnly,true);
+  assert.equal(opts.testWater,true);
   assert.equal(opts.asap,false);
   assert.equal(new Date(opts.slots[0]).getUTCHours(),16);
   assert.equal(new Date(opts.slots[0]).getUTCMinutes(),15);
@@ -362,7 +363,7 @@ test('Production pilot limits, tax, hours, and expiry',async t=>{
   assert.deepEqual(payload.order.taxes,[]);
   cfg.WATER_SUBMISSIONS.limit=async()=>({success:false});
   assert.equal((await send(order)).status,429);
-  now=Date.parse(vars.TEST_WATER_UNTIL_UTC);
+  cfg.WATER_AVAILABLE='false';
   assert.equal((await (await send()).json()).demo,true);
   assert.equal((await send(order)).status,403);
   assert.equal(spy.mock.callCount(),1);
