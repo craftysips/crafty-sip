@@ -141,11 +141,14 @@ export async function reserve(env,location,id,pickup,lines,email,pickupName='') 
   if(!ticket)return null;
   if(ticket.day!==businessDay(at)||ticket.pickup_ms<Date.now()-3600000)
     throw Error('Expired pickup request');
-  const tag='#'+String(ticket.number).padStart(3,'0')+' · Pickup '+(pickup==='ASAP'?'ASAP':receiptTime.format(ticket.pickup_ms));
-  // Keep the number on the item even if hosted checkout changes the pickup name.
+  const label='Pickup #'+String(ticket.number).padStart(3,'0');
+  const time=pickup==='ASAP'?'ASAP':receiptTime.format(ticket.pickup_ms);
+  // Square's native receipt emphasizes the item name. Label only the first
+  // ad hoc line, after pricing and tax lookup, keeping other lines compact.
   for(const [index,item] of lines.entries()){
+    if(index===0)item.name=label+' · '+item.name;
     const nickname=index===0 && recipientName ? 'Name: '+recipientName : '';
-    item.note=[tag,nickname,item.note].filter(Boolean).join(' · ');
+    item.note=[index===0?time:label+' · '+time,nickname,item.note].filter(Boolean).join(' · ');
   }
   return {number:ticket.number,tracking:ticket.tracking,pickupAt:ticket.pickup_ms};
 }

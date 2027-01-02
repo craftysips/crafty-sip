@@ -51,7 +51,8 @@ test('Scheduled order, payment failure and idempotent retry',async t=>{
   const order=calls[0].body.order;
   assert.equal(order.fulfillments[0].pickup_details.pickup_at,new Date(cart.pickup).toISOString());
   assert.equal(order.fulfillments[0].pickup_details.recipient.display_name,'#001 小林');
-  assert.match(order.line_items[0].note,/^#001 · Pickup .*\d+:\d\d .*[ED]ST/);
+  assert.equal(order.line_items[0].name,'Pickup #001 · Strawberry Matcha Latte');
+  assert.match(order.line_items[0].note,/^.*\d+:\d\d .*[ED]ST/);
   assert.match(order.line_items[0].note,/Name: 小林 · Large/);
   assert.equal(order.line_items[0].receiptOptions,undefined);
   assert.equal(order.line_items[0].base_price_money.amount,825);
@@ -147,7 +148,7 @@ test('Only matched receipts can see fulfillment status, no customer data returne
   const {ticket}=await (await submit({},config)).json();
   const sent=JSON.parse(spy.mock.calls[0].arguments[1].body).order;
   assert.match(sent.fulfillments[0].pickup_details.recipient.display_name,/^#001 /);
-  assert.match(sent.line_items[0].note,/^#001 /);
+  assert.match(sent.line_items[0].name,/^Pickup #001 · /);
   const get=(tracking,oid=orderId)=>app.fetch(new Request(origin+'/api/pickup/status',{
     method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({tracking,orderId:oid})}),config);
   assert.equal((await get(crypto.randomUUID())).status,404);
@@ -188,7 +189,8 @@ test('Water at one cent is available in Sandbox only and rate limited',async t=>
   assert.equal(spy.mock.callCount(),0);
   assert.equal((await hostedRequest(cfg,data)).status,200);
   const body=JSON.parse(spy.mock.calls[0].arguments[1].body);
-  assert.match(body.order.line_items[0].note,/^#\d+ · Pickup ASAP · Name: Test$/);
+  assert.equal(body.order.line_items[0].name,'Pickup #001 · Water');
+  assert.match(body.order.line_items[0].note,/^ASAP · Name: Test$/);
   assert.match(body.order.fulfillments[0].pickup_details.recipient.display_name,/^#\d+ Test$/);
   assert.equal(body.order.line_items[0].base_price_money.amount,1);
   assert.equal(body.checkout_options.redirect_url,worker+'/menu?checkout=return');
@@ -200,7 +202,7 @@ test('20 parallel sandbox orders stay paired with their own payment, ticket and 
     const body=JSON.parse(init.body);
     if(url.endsWith('/orders')){
       const ref=body.order.reference_id;
-      ids.set(ref,body.order.line_items[0].note);
+      ids.set(ref,body.order.line_items[0].name);
       await new Promise(resolve=>setImmediate(resolve));
       return Response.json({order:{id:ref,total_money:{amount:1,currency:'USD'}}});
     }
@@ -216,7 +218,7 @@ test('20 parallel sandbox orders stay paired with their own payment, ticket and 
   results.forEach((o,i)=>{
     assert.equal(o.orderId,batch[i].id);
     assert.ok(o.paid && pays.has(o.orderId));
-    assert.equal(ids.get(o.orderId),'#'+String(o.ticket.number).padStart(3,'0')+' · Pickup ASAP · Name: Test');
+    assert.equal(ids.get(o.orderId),'Pickup #'+String(o.ticket.number).padStart(3,'0')+' · Water');
   });
 });
 test('20 parallel hosted checkout submissions repeated twice reuse the same keys and tickets per cart',async t=>{
@@ -413,4 +415,15 @@ test('Recover only the original unpaid link, refuse mismatches and verify cancel
   fail=false;
   assert.equal((await (await send('cancel')).json()).closed,true);
   assert.equal(deletes,2);
+});
+
+test('Square receipt highlights the pickup number once in the first item title',async t=>{
+  const cfg={...shop,PICKUP_NUMBERS:counter(),TEST_WATER_UNTIL_UTC:new Date(Date.now()+60000).toISOString()};
+  const spy=t.mock.method(globalThis,'fetch',async()=>Response.json({payment_link:{order_id:'mixedTest',url:'https://square.link/u/mock'}}));
+  const response=await req('',{...waterCart(),items:[water,item],subtotal:1651},cfg);
+  assert.equal(response.status,200);
+  const {order}=JSON.parse(spy.mock.calls[0].arguments[1].body);
+  assert.deepEqual(order.line_items.map(i=>i.name),['Pickup #001 · Water',item.name]);
+  assert.equal(order.line_items[0].note,'ASAP · Name: Test');
+  assert.match(order.line_items[1].note,/^Pickup #001 · ASAP · Large/);
 });
